@@ -1,0 +1,248 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+
+  html,
+  body {
+    background-color: #FAF8F5;
+    color: #141413;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow-x: hidden;
+    min-height: 100dvh;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAF8F5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D8D2C7;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #141413;
+}
+
+/* Diner Theme Helpers (Warm Oatmilk / Cream Palette) */
+.diner-card {
+  background: #FFFFFF;
+  border: 1px solid #E5E0D5;
+  border-radius: 1.5rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+
+.diner-input {
+  background: #FFFFFF;
+  border: 1.5px solid #E5E0D5;
+  color: #141413;
+  border-radius: 0.875rem;
+  transition: all 0.2s ease;
+}
+
+.diner-input:focus {
+  outline: none;
+  border-color: #141413;
+  box-shadow: 0 0 0 3px rgba(20, 20, 19, 0.08);
+}
+
+.diner-btn-primary {
+  background-color: #141413;
+  color: #FFFFFF;
+  font-weight: 700;
+  border-radius: 0.875rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(20, 20, 19, 0.15);
+}
+
+.diner-btn-primary:hover {
+  background-color: #262422;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(20, 20, 19, 0.22);
+}
+
+.diner-btn-primary:active {
+  transform: translateY(0);
+}
+
+.diner-btn-secondary {
+  background-color: #FFFFFF;
+  color: #141413;
+  border: 1.5px solid #E5E0D5;
+  border-radius: 0.875rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.diner-btn-secondary:hover {
+  background-color: #FAF8F5;
+  border-color: #D6D0C5;
+}
+
+/* Fluid Responsive Typography */
+.fluid-hero {
+  font-size: clamp(1.5rem, 4.5vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.fluid-h1 {
+  font-size: clamp(1.35rem, 3.6vw, 2.35rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.fluid-h2 {
+  font-size: clamp(1.1rem, 2.8vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.fluid-body {
+  font-size: clamp(0.75rem, 1.4vw, 0.875rem);
+  line-height: 1.5;
+}
+
+/* Audio spectrum wave animation */
+@keyframes audioWave {
+
+  0%,
+  100% {
+    height: 4px;
+  }
+
+  50% {
+    height: 18px;
+  }
+}
+
+.wave-bar-1 {
+  animation: audioWave 1.1s ease-in-out infinite 0.1s;
+}
+
+.wave-bar-2 {
+  animation: audioWave 1.4s ease-in-out infinite 0.25s;
+}
+
+.wave-bar-3 {
+  animation: audioWave 0.9s ease-in-out infinite 0.4s;
+}
+
+.wave-bar-4 {
+  animation: audioWave 1.3s ease-in-out infinite 0.15s;
+}
+
+.wave-bar-5 {
+  animation: audioWave 1.0s ease-in-out infinite 0.35s;
+}
+
+/* Sound wave icon */
+.sound-wave-bar {
+  display: inline-block;
+  width: 2.5px;
+  background-color: currentColor;
+  border-radius: 9999px;
+  animation: soundBounce 1.2s ease-in-out infinite alternate;
+}
+
+.sound-wave-bar:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.sound-wave-bar:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.sound-wave-bar:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+.sound-wave-bar:nth-child(5) {
+  animation-delay: 0.6s;
+}
+
+@keyframes soundBounce {
+  0% {
+    transform: scaleY(0.35);
+  }
+
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes funkyFloat {
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.animate-funky-float {
+  animation: funkyFloat 3s ease-in-out infinite;
+}
+
+/* Foil Shimmer Effect */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-150%);
+  }
+
+  100% {
+    transform: translateX(150%);
+  }
+}
+
+.shimmer-foil {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-foil::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(105deg,
+      transparent 25%,
+      rgba(255, 255, 255, 0.45) 45%,
+      rgba(245, 158, 11, 0.08) 50%,
+      rgba(255, 255, 255, 0.45) 55%,
+      transparent 75%);
+  animation: shimmer 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
