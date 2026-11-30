@@ -12,7 +12,14 @@ import { TopHeader } from './components/layout/TopHeader';
 import { MobileBottomDock } from './components/layout/MobileBottomDock';
 import { Toast } from './components/common/Toast';
 import { ExitGateModal } from './components/common/ExitGateModal';
-import { LandingOnboardingPage } from './pages/LandingOnboardingPage';
+import { OnboardingFlow } from './features/onboarding/OnboardingFlow';
+import { HomePage } from './features/home/HomePage';
+import { AppShell } from './features/shell/AppShell';
+import { AppPage, PAGE_PATHS } from './features/shell/TopNav';
+import { VaultPage } from './features/vault/VaultPage';
+import { RolodexPage as NewRolodexPage } from './features/rolodex/RolodexPage';
+import { ProfilePage } from './features/profile/ProfilePage';
+import { CallPage } from './features/call/CallPage';
 import { VibeDashboardPage } from './pages/VibeDashboardPage';
 import { MatchingQueuePage } from './pages/MatchingQueuePage';
 import { AgoraLiveCallPage } from './pages/AgoraLiveCallPage';
@@ -29,8 +36,35 @@ import {
   INITIAL_REPORTS,
 } from './constants/mockData';
 
+/** Screens that have their own URL. Others keep whatever path is current. */
+const PATH_FOR_VIEW: Partial<Record<ActiveView, string>> = {
+  'onboarding-entry': '/',
+  call: '/call',
+  ...PAGE_PATHS,
+};
+const APP_PAGES = Object.keys(PAGE_PATHS) as AppPage[];
+const isAppPage = (v: ActiveView): v is AppPage => (APP_PAGES as string[]).includes(v);
+const VIEW_FOR_PATH: Record<string, ActiveView> = Object.fromEntries(
+  Object.entries(PATH_FOR_VIEW).map(([view, path]) => [path, view as ActiveView])
+);
+
 export default function App() {
-  const [activeView, setActiveView] = useState<ActiveView>('onboarding-entry');
+  // The URL decides the first screen, so a reload on /home stays on Home.
+  // TODO(backend): on /home, check the session (GET /me) and send signed-out users back to "/".
+  const [activeView, setActiveView] = useState<ActiveView>(() => VIEW_FOR_PATH[window.location.pathname] ?? 'onboarding-entry');
+
+  // Keep the address bar in sync with the screen (pushState → Back/Forward work).
+  useEffect(() => {
+    const path = PATH_FOR_VIEW[activeView];
+    if (path && window.location.pathname !== path) {
+      window.history.pushState(null, '', path + window.location.search);
+    }
+  }, [activeView]);
+  useEffect(() => {
+    const onPop = () => setActiveView(VIEW_FOR_PATH[window.location.pathname] ?? 'onboarding-entry');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [memberSubView, setMemberSubView] = useState<MemberSubView>('dashboard');
 
   // Onboarding / Invite Entry State
@@ -50,6 +84,10 @@ export default function App() {
 
   // Member Profile & Vibe Dial State
   const [memberStatus, setMemberStatus] = useState('approved');
+  // Shown in the nav avatar. TODO(backend): load from GET /me so it survives a reload.
+  const [displayName, setDisplayName] = useState('');
+  // Knob value the member started matching with (Home → Call).
+  const [matchVibe, setMatchVibe] = useState(50);
   const [memberProfile, setMemberProfile] = useState({
     alias: 'Solar Tangerine #207',
     languages: ['English', 'Hindi'],
@@ -277,6 +315,69 @@ export default function App() {
     showToast('You pushed through the Exit Gate. See you next vibe session!');
   };
 
+  // New onboarding flow (S1–S13, redesigned). Replaces LandingOnboardingPage.
+  if (activeView === 'onboarding-entry') {
+    return (
+      <>
+        <GlobalEditorialStyles />
+        <OnboardingFlow
+          onComplete={({ displayName: name, languages }) => {
+            setDisplayName(name);
+            setMemberStatus('approved');
+            setMemberProfile((p) => ({ ...p, languages }));
+            setActiveView('home');
+          }}
+          onSignIn={() => {
+            // TODO(backend): real sign-in; for now jump straight to Home.
+            setMemberStatus('approved');
+            setActiveView('home');
+          }}
+          onOpenLink={(link) => {
+            // TODO: Terms / Privacy / Guidelines / Support pages are not designed yet.
+            showToast(`${link[0].toUpperCase()}${link.slice(1)} page coming soon.`);
+          }}
+        />
+        <Toast message={toastMsg} />
+      </>
+    );
+  }
+
+  // Call / matching: full-screen, no nav.
+  if (activeView === 'call') {
+    return (
+      <>
+        <GlobalEditorialStyles />
+        <CallPage vibe={matchVibe} onLeave={() => setActiveView('home')} />
+        <Toast message={toastMsg} />
+      </>
+    );
+  }
+
+  // Redesigned signed-in pages: floating nav + page. Placeholders for now.
+  if (isAppPage(activeView)) {
+    return (
+      <>
+        <GlobalEditorialStyles />
+        <AppShell current={activeView} onNavigate={setActiveView} displayName={displayName} bleed={activeView === 'home'}>
+          {activeView === 'home' && (
+            <HomePage
+              displayName={displayName}
+              initialVibe={matchVibe}
+              onStartMatching={(vibe) => {
+                setMatchVibe(vibe);
+                setActiveView('call');
+              }}
+            />
+          )}
+          {activeView === 'vault' && <VaultPage />}
+          {activeView === 'rolodex' && <NewRolodexPage />}
+          {activeView === 'profile' && <ProfilePage displayName={displayName} />}
+        </AppShell>
+        <Toast message={toastMsg} />
+      </>
+    );
+  }
+
   return (
     <div className="relative min-h-dvh bg-[#F7F1E5] film-grain text-[#252525] font-body selection:bg-[#E5F52D] selection:text-[#252525] overflow-x-hidden">
       <GlobalEditorialStyles />
@@ -301,43 +402,6 @@ export default function App() {
         />
 
         <main>
-          {activeView === 'onboarding-entry' && (
-            <LandingOnboardingPage
-              entryStep={entryStep}
-              setEntryStep={setEntryStep}
-              inviteCodeInput={inviteCodeInput}
-              setInviteCodeInput={setInviteCodeInput}
-              phoneInput={phoneInput}
-              setPhoneInput={setPhoneInput}
-              otpDigits={otpDigits}
-              setOtpDigits={setOtpDigits}
-              otpRefs={otpRefs}
-              handleOtpChange={handleOtpChange}
-              handleOtpKeyDown={handleOtpKeyDown}
-              is18PlusChecked={is18PlusChecked}
-              setIs18PlusChecked={setIs18PlusChecked}
-              consentChecked={consentChecked}
-              setConsentChecked={setConsentChecked}
-              livenessVerified={livenessVerified}
-              setLivenessVerified={setLivenessVerified}
-              selectedLangs={selectedLangs}
-              setSelectedLangs={setSelectedLangs}
-              promptAnswer={promptAnswer}
-              setPromptAnswer={setPromptAnswer}
-              onCompleteOnboarding={() => {
-                setMemberStatus('approved');
-                setMemberProfile((p) => ({ ...p, languages: selectedLangs }));
-                setActiveView('member');
-                setMemberSubView('dashboard');
-                setShowWelcomeConfetti(true);
-                setTimeout(() => setShowWelcomeConfetti(false), 3000);
-                showToast('Welcome to Brekup! Spin your Vibe Dial to match.');
-              }}
-              onNavigateRules={() => setActiveView('how-it-works')}
-              showToast={showToast}
-            />
-          )}
-
           {activeView === 'member' && memberSubView === 'dashboard' && (
             <VibeDashboardPage
               showWelcomeConfetti={showWelcomeConfetti}

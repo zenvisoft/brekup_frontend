@@ -5,6 +5,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>brekup.com · Platonic Social Playground</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // Brekup palette: Tailwind classes like bg-brk-cherry-500, text-brk-text-cream.
+      // Values live in src/styles/colors.css (CSS variables).
+      (function () {
+        var scale = function (name, steps) {
+          var out = {};
+          steps.forEach(function (s) { out[s] = 'var(--brk-' + name + '-' + s + ')'; });
+          return out;
+        };
+        var base = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+        tailwind.config = {
+          theme: {
+            extend: {
+              colors: {
+                brk: {
+                  neutral: scale('neutral', [50, 100, 200, 300, 400, 500, 600, 700, 800, 850, 900, 950]),
+                  cherry: scale('cherry', base),
+                  cobalt: scale('cobalt', base),
+                  lime: scale('lime', base),
+                  amber: scale('amber', base),
+                  bg: scale('bg', ['ink', 'booth', 'vinyl']),
+                  line: scale('line', ['chrome']),
+                  text: scale('text', ['cream', 'smoke', 'ash']),
+                  accent: scale('accent', ['cherry', 'cobalt', 'lime', 'amber']),
+                },
+              },
+            },
+          },
+        };
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">

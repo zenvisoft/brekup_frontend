@@ -83,7 +83,7 @@ export interface PeerProfile {
   sessionWatermark: string;
 }
 
-export type ActiveView = 'onboarding-entry' | 'member' | 'how-it-works' | 'admin';
+export type ActiveView = 'onboarding-entry' | 'home' | 'call' | 'vault' | 'rolodex' | 'profile' | 'member' | 'how-it-works' | 'admin';
 
 export type MemberSubView =
   | 'dashboard'

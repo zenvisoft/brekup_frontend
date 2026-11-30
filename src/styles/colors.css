@@ -1,0 +1,88 @@
+/*
+ * Brekup · Color scales · v1
+ * Source: Figma "Breakup" → Tints & shades (node 2049:446)
+ *
+ * Primitives: --brk-{color}-{step}
+ * Semantic tokens alias primitives (e.g. --brk-bg-ink → --brk-neutral-950).
+ * Use semantic tokens in components; primitives only for edge cases.
+ */
+:root {
+  /* ── Warm Neutral · surfaces, text, lines ───────────────────────── */
+  --brk-neutral-50: #F6EEE3;  /* cream */
+  --brk-neutral-100: #EAE1D6;
+  --brk-neutral-200: #D2C7BD;
+  --brk-neutral-300: #BAAEA4;
+  --brk-neutral-400: #A3958C; /* smoke */
+  --brk-neutral-500: #867972;
+  --brk-neutral-600: #6B5F59; /* ash */
+  --brk-neutral-700: #524746;
+  --brk-neutral-800: #3B3034; /* chrome */
+  --brk-neutral-850: #261D20; /* vinyl */
+  --brk-neutral-900: #1A1416; /* booth */
+  --brk-neutral-950: #0E0B0D; /* ink */
+
+  /* ── Cherry Neon · brand, primary CTA, YES, error (base 500) ────── */
+  --brk-cherry-50: #FFF5F5;
+  --brk-cherry-100: #FFD5D6;
+  --brk-cherry-200: #FFB4B7;
+  --brk-cherry-300: #FF9299;
+  --brk-cherry-400: #FF6D7B;
+  --brk-cherry-500: #FF3D5E;
+  --brk-cherry-600: #D62E4C;
+  --brk-cherry-700: #AF203B;
+  --brk-cherry-800: #89122A;
+  --brk-cherry-900: #65041B;
+  --brk-cherry-950: #43000C;
+
+  /* ── Cobalt · debate NO, links, info (base 500) ─────────────────── */
+  --brk-cobalt-50: #F2F6FF;
+  --brk-cobalt-100: #CCDBFF;
+  --brk-cobalt-200: #A7BFFF;
+  --brk-cobalt-300: #83A2FF;
+  --brk-cobalt-400: #6184FF;
+  --brk-cobalt-500: #4361FF;
+  --brk-cobalt-600: #3750D8;
+  --brk-cobalt-700: #2B40B3;
+  --brk-cobalt-800: #1F308F;
+  --brk-cobalt-900: #14216C;
+  --brk-cobalt-950: #0A134B;
+
+  /* ── Acid Lime · live, premium, perks (base 300) ────────────────── */
+  --brk-lime-50: #FCFFF6;
+  --brk-lime-100: #EFFFC6;
+  --brk-lime-200: #E3FF8F;
+  --brk-lime-300: #D7FF3D;
+  --brk-lime-400: #BADE2B;
+  --brk-lime-500: #9EBE17;
+  --brk-lime-600: #839E00;
+  --brk-lime-700: #698000;
+  --brk-lime-800: #506300;
+  --brk-lime-900: #384800;
+  --brk-lime-950: #222E00;
+
+  /* ── Diner Amber · timer, waitlist, warning (base 400) ──────────── */
+  --brk-amber-50: #FFFBF5;
+  --brk-amber-100: #FFEACE;
+  --brk-amber-200: #FFD9A6;
+  --brk-amber-300: #FFC77B;
+  --brk-amber-400: #FFB547;
+  --brk-amber-500: #DA9937;
+  --brk-amber-600: #B77E27;
+  --brk-amber-700: #956417;
+  --brk-amber-800: #744C05;
+  --brk-amber-900: #543400;
+  --brk-amber-950: #371E00;
+
+  /* ── Semantic tokens ────────────────────────────────────────────── */
+  --brk-bg-ink: var(--brk-neutral-950);
+  --brk-bg-booth: var(--brk-neutral-900);
+  --brk-bg-vinyl: var(--brk-neutral-850);
+  --brk-line-chrome: var(--brk-neutral-800);
+  --brk-text-cream: var(--brk-neutral-50);
+  --brk-text-smoke: var(--brk-neutral-400);
+  --brk-text-ash: var(--brk-neutral-600);
+  --brk-accent-cherry: var(--brk-cherry-500);
+  --brk-accent-cobalt: var(--brk-cobalt-500);
+  --brk-accent-lime: var(--brk-lime-300);
+  --brk-accent-amber: var(--brk-amber-400);
+}

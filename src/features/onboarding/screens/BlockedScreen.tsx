@@ -1,0 +1,45 @@
+/**
+ * Dead ends:
+ *  - "Hard block + device flagged" (age < 18)
+ *  - "Blocked" (banned device, duplicate face)
+ */
+import React from 'react';
+import { Ban, ShieldAlert } from 'lucide-react';
+import type { BlockReason } from '../types';
+import { BottomActions, Button, ScreenTitle, StatusIcon, StepHeader } from '../components/ui';
+
+export interface BlockedScreenProps {
+  reason: 'underage' | BlockReason;
+  onContactSupport: () => void;
+}
+
+const COPY: Record<BlockedScreenProps['reason'], { title: string; body: string }> = {
+  underage: {
+    title: 'Brekup is for adults only.',
+    body: "You need to be 18 or older to use Brekup. This device can't be used to sign up.",
+  },
+  'banned-device': {
+    title: "This device can't join Brekup.",
+    body: 'This device or number is linked to an account that broke our community rules.',
+  },
+  'duplicate-face': {
+    title: "We can't create this account.",
+    body: 'Brekup allows one account per person, and our checks matched you to an existing or removed account.',
+  },
+};
+
+export const BlockedScreen: React.FC<BlockedScreenProps> = ({ reason, onContactSupport }) => (
+  <>
+    <StepHeader />
+    <StatusIcon tone="cherry">{reason === 'underage' ? <ShieldAlert size={34} /> : <Ban size={34} />}</StatusIcon>
+    <ScreenTitle title={COPY[reason].title} subtitle={COPY[reason].body} />
+    {reason !== 'underage' && (
+      <BottomActions>
+        <p className="text-center text-sm text-brk-text-ash">Think this is a mistake?</p>
+        <Button variant="secondary" onClick={onContactSupport}>
+          Contact support
+        </Button>
+      </BottomActions>
+    )}
+  </>
+);

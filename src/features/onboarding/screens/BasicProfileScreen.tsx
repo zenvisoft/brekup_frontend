@@ -1,0 +1,109 @@
+/** S5 · Basic Profile: display name, languages, interests */
+import React from 'react';
+import { BottomActions, Button, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/ui';
+
+export interface BasicProfileScreenProps {
+  displayName: string;
+  onDisplayNameChange: (v: string) => void;
+  languages: string[];
+  onToggleLanguage: (lang: string) => void;
+  interests: string[];
+  onToggleInterest: (interest: string) => void;
+  /** Options come from the backend later; mocked in constants/onboardingOptions.ts */
+  languageOptions: string[];
+  interestOptions: string[];
+  onSubmit: () => void;
+  onBack: () => void;
+  step: number;
+  totalSteps: number;
+}
+
+export const NAME_MIN = 2;
+export const NAME_MAX = 24;
+export const INTERESTS_MIN = 3;
+export const INTERESTS_MAX = 5;
+
+export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
+  displayName,
+  onDisplayNameChange,
+  languages,
+  onToggleLanguage,
+  interests,
+  onToggleInterest,
+  languageOptions,
+  interestOptions,
+  onSubmit,
+  onBack,
+  step,
+  totalSteps,
+}) => {
+  const name = displayName.trim();
+  const nameError =
+    name.length > 0 && name.length < NAME_MIN ? `At least ${NAME_MIN} characters.` : undefined;
+  const canSubmit =
+    name.length >= NAME_MIN && languages.length > 0 && interests.length >= INTERESTS_MIN;
+
+  return (
+    <>
+      <StepHeader onBack={onBack} step={step} totalSteps={totalSteps} />
+      <ScreenTitle
+        eyebrow="About you"
+        title="The basics"
+        subtitle="Matches only see your display name until you both choose to keep in touch."
+      />
+
+      <div className="flex flex-col gap-8">
+        <Field
+          label="Display name"
+          htmlFor="display-name"
+          error={nameError}
+          hint={`${name.length}/${NAME_MAX} · First name or nickname`}
+        >
+          <TextInput
+            id="display-name"
+            value={displayName}
+            maxLength={NAME_MAX}
+            autoComplete="nickname"
+            placeholder="e.g. Riya"
+            onChange={(e) => onDisplayNameChange(e.target.value)}
+            invalid={!!nameError}
+          />
+        </Field>
+
+        <Field label="Languages you can chat in" hint="We match you with people who share at least one.">
+          <div className="flex flex-wrap gap-2">
+            {languageOptions.map((l) => (
+              <Chip key={l} selected={languages.includes(l)} onClick={() => onToggleLanguage(l)}>
+                {l}
+              </Chip>
+            ))}
+          </div>
+        </Field>
+
+        <Field label={`Interests · ${interests.length}/${INTERESTS_MAX}`} hint={`Pick ${INTERESTS_MIN} to ${INTERESTS_MAX}. They seed your first conversation prompts.`}>
+          <div className="flex flex-wrap gap-2">
+            {interestOptions.map((i) => {
+              const selected = interests.includes(i);
+              return (
+                <Chip
+                  key={i}
+                  selected={selected}
+                  disabled={!selected && interests.length >= INTERESTS_MAX}
+                  onClick={() => onToggleInterest(i)}
+                >
+                  {i}
+                </Chip>
+              );
+            })}
+          </div>
+        </Field>
+      </div>
+
+      <BottomActions>
+        <Button onClick={onSubmit} disabled={!canSubmit}>
+          Continue
+        </Button>
+      </BottomActions>
+    </>
+  );
+};
