@@ -1,11 +1,11 @@
 /**
- * Left half of the desktop split-screen: hero image (or palette shape art) + intro text.
+ * Left half of the desktop split-screen: muted looping hero video (or palette shape art) + intro text.
  * Hidden below the `lg` breakpoint, where the flow stays single-column.
  */
 import React from 'react';
 import { Check } from 'lucide-react';
 import type { OnboardingStep } from '../types';
-import { APPLICATION_STEP_LABELS, ArtColor, ArtShape, HERO_CONTENT, PHASE_FOR_STEP } from '../heroContent';
+import { APPLICATION_STEP_LABELS, ArtColor, ArtShape, HERO_CONTENT, PHASE_FOR_STEP, VIDEO_FOR_STEP } from '../heroContent';
 
 const BASE: Record<string, string> = {
   cherry: 'bg-brk-cherry-500',
@@ -30,6 +30,28 @@ const ACCENT: Record<string, string> = {
   cobalt: 'text-brk-cobalt-300',
 };
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+/** With reduced motion on, the hero shows the clip's still poster instead of playing it. */
+function usePrefersReducedMotion() {
+  const [reduce, setReduce] = React.useState(() => window.matchMedia?.(REDUCED_MOTION).matches ?? false);
+  React.useEffect(() => {
+    const mq = window.matchMedia?.(REDUCED_MOTION);
+    if (!mq) return;
+    const onChange = () => setReduce(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return reduce;
+}
+
+/** Slightly below real time, so the footage feels unhurried and doesn't compete with the form. */
+const HERO_PLAYBACK_RATE = 0.8;
+const slowDown = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+  e.currentTarget.defaultPlaybackRate = HERO_PLAYBACK_RATE;
+  e.currentTarget.playbackRate = HERO_PLAYBACK_RATE;
+};
+
 const Shape: React.FC<{ s: ArtShape }> = ({ s }) => (
   <div
     className={`absolute ${SHAPE_COLOR[s.color]} ${
@@ -48,19 +70,30 @@ const Shape: React.FC<{ s: ArtShape }> = ({ s }) => (
 export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
   const phase = PHASE_FOR_STEP[step];
   const c = HERO_CONTENT[phase];
+  const video = VIDEO_FOR_STEP[step];
   const appIdx = APPLICATION_STEP_LABELS.findIndex((s) => s.step === step);
+  const reduceMotion = usePrefersReducedMotion();
 
   return (
     <aside className="relative hidden h-dvh overflow-hidden lg:sticky lg:top-0 lg:flex lg:flex-col" aria-label="About Brekup">
-      {/* Hero image / art */}
-      <div className={`absolute inset-0 transition-colors duration-700 ${BASE[c.base]}`} aria-hidden={!c.image}>
-        {c.image ? (
-          <img
-            key={c.image}
-            src={c.image}
-            alt={c.imageAlt ?? ''}
+      {/* Hero video / art */}
+      <div className={`absolute inset-0 transition-colors duration-700 ${BASE[c.base]}`}>
+        {video ? (
+          // Background clip: always muted (no sound wanted), inline so iOS doesn't go fullscreen.
+          // With reduced motion it doesn't play; the #t fragment parks it on an early frame instead.
+          <video
+            key={`${video.src}-${reduceMotion}`}
+            src={reduceMotion ? `${video.src}#t=0.5` : video.src}
+            autoPlay={!reduceMotion}
+            muted
+            loop
+            playsInline
+            preload={reduceMotion ? 'metadata' : 'auto'}
+            disablePictureInPicture
+            onLoadedMetadata={slowDown}
+            aria-label={video.alt}
             className="h-full w-full object-cover animate-[brkFadeIn_400ms_ease-out]"
-            style={{ objectPosition: c.imagePosition ?? 'center' }}
+            style={{ objectPosition: video.position }}
           />
         ) : (
           <div className="absolute inset-x-0 top-0 h-[62%]">
@@ -69,12 +102,12 @@ export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
             ))}
           </div>
         )}
-        {/* Light top fade so the white logo stays readable on bright photos */}
+        {/* Light top fade so the white logo stays readable on bright footage */}
         <div
           className="absolute inset-x-0 top-0 h-40"
           style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--brk-bg-ink) 55%, transparent), transparent)' }}
         />
-        {/* Scrim so the intro text stays readable over any image */}
+        {/* Scrim so the intro text stays readable over any video */}
         <div
           className="absolute inset-x-0 bottom-0 h-[70%]"
           style={{

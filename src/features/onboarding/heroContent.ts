@@ -2,8 +2,10 @@
  * Left-hand hero panel content for the desktop split-screen layout.
  * Steps are grouped into phases, so the hero stays put while the form on the right moves forward.
  *
- * Hero photos live in /public/onboarding/ (free Unsplash photos; see imageCredit). Set `image` to swap one.
- * Without an image, the panel renders the palette shape art defined in `art`.
+ * Hero videos (VIDEO_FOR_STEP) are free Pexels clips in /public/home/, played muted and looping.
+ * They sit behind the form, so prefer calm, slow-moving footage: busy clips pull attention away from it.
+ * With reduced motion the video stays paused on an early frame.
+ * Without a video, the panel renders the palette shape art defined in `art`.
  */
 import type { OnboardingStep } from './types';
 
@@ -26,16 +28,66 @@ export interface HeroContent {
   headline: [before: string, accent: string, after: string];
   accent: 'cherry' | 'lime' | 'amber' | 'cobalt';
   body: string;
-  image?: string;
-  imageAlt?: string;
-  /** CSS object-position, so faces stay above the dark fade. */
-  imagePosition?: string;
-  /** Where the photo came from. */
-  imageCredit?: string;
-  /** Panel background behind the art. */
+  /** Panel background, and the art shown when the step has no video. */
   base: 'cherry' | 'cobalt' | 'ink' | 'lime' | 'amber';
   art: ArtShape[];
 }
+
+export interface HeroVideo {
+  /** Muted, looping background clip. */
+  src: string;
+  alt: string;
+  /** CSS object-position, so faces stay above the dark fade. */
+  position: string;
+  /** Where the clip came from. */
+  credit: string;
+}
+
+const HERO_VIDEOS = {
+  splash: {
+    src: '/home/6225147-hd_1920_1080_30fps.mp4',
+    alt: 'A group of friends hanging out and laughing in a retro living room',
+    position: '45% center',
+    credit: 'https://www.pexels.com/video/6225147/',
+  },
+  signIn: {
+    src: '/home/8113142-hd_1080_1920_30fps.mp4',
+    alt: 'Friends on a couch throwing their arms up and cheering',
+    position: 'center 40%',
+    credit: 'https://www.pexels.com/video/8113142/',
+  },
+  profile: {
+    src: '/home/9808827-hd_1366_720_25fps.mp4',
+    alt: 'Three friends chatting and laughing under pink neon light',
+    position: '40% center',
+    credit: 'https://www.pexels.com/video/9808827/',
+  },
+} satisfies Record<string, HeroVideo>;
+
+/**
+ * Background video per step, independent of the hero text phases.
+ * Steps that share a clip keep it playing (no restart) as the form moves on.
+ * Blocked screens have none and fall back to the shape art.
+ */
+export const VIDEO_FOR_STEP: Record<OnboardingStep, HeroVideo | undefined> = {
+  splash: HERO_VIDEOS.splash,
+  'get-started': HERO_VIDEOS.signIn,
+  'existing-account': HERO_VIDEOS.signIn,
+  'basic-profile': HERO_VIDEOS.profile,
+  'selfie-liveness': HERO_VIDEOS.profile,
+  'link-public-profile': HERO_VIDEOS.profile,
+  'review-submit': HERO_VIDEOS.profile,
+  'under-review': HERO_VIDEOS.profile,
+  'human-review': HERO_VIDEOS.profile,
+  'id-verification': HERO_VIDEOS.profile,
+  waitlist: HERO_VIDEOS.profile,
+  rejected: HERO_VIDEOS.profile,
+  welcome: HERO_VIDEOS.profile,
+  'community-rules': HERO_VIDEOS.profile,
+  'vibe-dial-tutorial': HERO_VIDEOS.profile,
+  'blocked-underage': undefined,
+  blocked: undefined,
+};
 
 export const PHASE_FOR_STEP: Record<OnboardingStep, HeroPhase> = {
   splash: 'intro',
@@ -59,10 +111,6 @@ export const PHASE_FOR_STEP: Record<OnboardingStep, HeroPhase> = {
 
 export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
   intro: {
-    image: '/onboarding/kyle-hinkson-8H4Ws3MeUv8-unsplash.jpg',
-    imageAlt: 'Strangers pairing up to dance on a crowded plaza',
-    imagePosition: '50% center',
-    imageCredit: 'https://unsplash.com/photos/8H4Ws3MeUv8', // Kyle Hinkson, Unsplash
     headline: ['Three minutes. One ', 'stranger', '. Zero small talk.'],
     accent: 'lime',
     body: 'Spin your vibe, match with someone on the same wavelength, and decide together if it’s worth keeping in touch.',
@@ -75,10 +123,6 @@ export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
     ],
   },
   apply: {
-    image: '/onboarding/vitaly-gariev-q3335Xue5RM-unsplash.jpg',
-    imageAlt: 'A group of smiling friends taking a selfie together',
-    imagePosition: '45% center',
-    imageCredit: 'https://unsplash.com/photos/q3335Xue5RM', // Vitaly Gariev, Unsplash
     headline: ['Real people only. That’s the ', 'whole point', '.'],
     accent: 'cherry',
     body: 'Every member is age-checked and verified, so the person on the other side of the call is who they say they are. It takes about three minutes.',
@@ -91,10 +135,6 @@ export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
     ],
   },
   review: {
-    image: '/onboarding/zachary-delorenzo-ESnaAYxZnhA-unsplash.jpg',
-    imageAlt: 'Close-up of two hands resting on a plaid flannel sleeve',
-    imagePosition: 'center 30%',
-    imageCredit: 'https://unsplash.com/photos/ESnaAYxZnhA', // Zachary DeLorenzo, Unsplash
     headline: ['We keep the booth ', 'small', ' on purpose.'],
     accent: 'amber',
     body: 'New members join in batches so every call stays safe and the vibe stays right. We’ll let you know the moment there’s news.',
@@ -106,10 +146,6 @@ export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
     ],
   },
   approved: {
-    image: '/onboarding/approved.jpg',
-    imageAlt: 'A crowd of friends cheering at a party',
-    imagePosition: 'center 30%',
-    imageCredit: 'https://unsplash.com/photos/happy-people-cheering-at-festive-event-17Ldl9CE6zA', // Unsplash License (free for commercial use)
     headline: ['You’re ', 'in', '. Let’s find your people.'],
     accent: 'cherry',
     body: 'Spin the dial, meet someone new for three minutes, and only keep in touch if you both say yes.',

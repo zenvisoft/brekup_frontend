@@ -1,30 +1,34 @@
 /**
- * Call: where Start matching leads. Placeholder for now: it shows that we're looking for someone
- * on the chosen frequency, with a way back. The real matching + video call UI gets designed in its own pass.
- * Full-screen (no top nav) on purpose: a call should feel like stepping into a booth.
+ * Call: where Start matching leads. Full-screen (no top nav) on purpose: a call should feel like
+ * stepping into a booth.
+ *
+ * Phases
+ *  1. searching: a stack of people cards shuffles (front card to the back, next one forward).
+ *  2. matched:   the stack stops on the match and highlights it.
+ *  3. live:      the live call (videos + Playground) comes into focus out of a blur while
+ *               the search screen blurs away behind it.
  */
-import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, SkipForward } from 'lucide-react';
 import { zoneFor, lightColor } from '../vibe/VibeKnob';
+import { CardStack, PEOPLE, Person } from './CardStack';
+import { FluidGlow } from './FluidGlow';
+import { LiveCall } from './LiveCall';
 
-/**
- * Avatars that pop up on the ripples and float away: other people in the lounge (decorative).
- * angle: 0° = right, -90° = up. Kept to the top and sides so they don't drift over the headline.
- */
-// TODO(backend): could use real (blurred / initials-only) avatars of people currently matching.
-const FLOATERS = [
-  { initials: 'AK', angle: -165, delay: 0.0, size: 34, bg: 'var(--brk-cherry-500)', fg: 'var(--brk-cherry-950)' },
-  { initials: 'MS', angle: -112, delay: 1.2, size: 30, bg: 'var(--brk-lime-300)', fg: 'var(--brk-lime-950)' },
-  { initials: 'RJ', angle: -60, delay: 2.4, size: 36, bg: 'var(--brk-cobalt-500)', fg: 'var(--brk-cobalt-50)' },
-  { initials: 'TN', angle: 12, delay: 3.6, size: 28, bg: 'var(--brk-amber-400)', fg: 'var(--brk-amber-950)' },
-  { initials: 'PD', angle: -138, delay: 4.8, size: 30, bg: 'var(--brk-cobalt-400)', fg: 'var(--brk-cobalt-950)' },
-  { initials: 'LV', angle: -85, delay: 6.0, size: 32, bg: 'var(--brk-cherry-400)', fg: 'var(--brk-cherry-950)' },
-  { initials: 'ZO', angle: -32, delay: 7.2, size: 34, bg: 'var(--brk-lime-200)', fg: 'var(--brk-lime-950)' },
-  { initials: 'IB', angle: 190, delay: 8.4, size: 28, bg: 'var(--brk-amber-300)', fg: 'var(--brk-amber-950)' },
-  { initials: 'SY', angle: -8, delay: 9.6, size: 30, bg: 'var(--brk-cherry-300)', fg: 'var(--brk-cherry-950)' },
-  { initials: 'HC', angle: -150, delay: 10.8, size: 32, bg: 'var(--brk-lime-300)', fg: 'var(--brk-lime-950)' },
-];
-const FLOAT_S = 12; // one avatar's full trip; the 10 delays (1.2 s apart) spread evenly across it
+const SHUFFLE_MS = 2200;
+const MATCH_HOLD_MS = 1700; // how long the "match" state shows before the call opens
+const REVEAL_MS = 1000; // the blur from search into the call
+
+/** The question we ask the room, per mood. */
+const QUERY: Record<string, string> = {
+  cobalt: 'Who else is running on low battery tonight?',
+  lime: 'Who’s up for easy laughs and zero agenda?',
+  cherry: 'Who’s bringing the hot takes tonight?',
+};
+
+type Phase = 'searching' | 'matched' | 'live';
+
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 export interface CallPageProps {
   /** Knob value (0–100) the member started matching with. */
@@ -35,100 +39,165 @@ export interface CallPageProps {
 export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
   const zone = zoneFor(vibe);
   const color = lightColor(vibe / 100);
+  const [step, setStep] = useState(0);
+  const [phase, setPhase] = useState<Phase>('searching');
+  const [round, setRound] = useState(0); // bumps on "next person" to restart the search
+  const [match, setMatch] = useState<Person | null>(null);
+  // True while the call blurs into view over the search screen.
+  const [revealing, setRevealing] = useState(false);
 
-  // TODO(backend): join the matching queue with { vibe } and move to the live call when a match is found.
+  const remoteRef = useRef<HTMLDivElement>(null);
+  const liveRef = useRef<HTMLElement>(null);
+
+  const front = PEOPLE[((step % PEOPLE.length) + PEOPLE.length) % PEOPLE.length];
+  const searching = phase === 'searching';
+
+  // Shuffle in a fixed order while searching.
+  useEffect(() => {
+    if (!searching) return;
+    const id = window.setInterval(() => setStep((s) => s + 1), SHUFFLE_MS);
+    return () => window.clearInterval(id);
+  }, [searching]);
+
+  // TODO(backend): join the matching queue with { vibe }; put the real match at the front of the
+  // deck. For now a "match" lands after a few shuffles, just after a card has settled at the front.
+  useEffect(() => {
+    const shuffles = 4 + Math.floor(Math.random() * 3);
+    const id = window.setTimeout(() => setPhase((p) => (p === 'searching' ? 'matched' : p)), shuffles * SHUFFLE_MS + 1100);
+    return () => window.clearTimeout(id);
+  }, [round]);
+
+  // Hold the match for a moment, then open the call out of their card.
+  useEffect(() => {
+    if (phase !== 'matched') return;
+    setMatch(front);
+    const id = window.setTimeout(() => {
+      if (!prefersReducedMotion()) setRevealing(true);
+      setPhase('live');
+    }, MATCH_HOLD_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  // Blur into the call: it fades in from a soft, slightly oversized blur until it is sharp.
+  useLayoutEffect(() => {
+    const el = liveRef.current;
+    if (!revealing || !el) return;
+    const anim = el.animate(
+      [
+        { opacity: 0, filter: 'blur(28px) saturate(1.4)', transform: 'scale(1.06)' },
+        { opacity: 1, offset: 0.55 },
+        { opacity: 1, filter: 'blur(0px) saturate(1)', transform: 'none' },
+      ],
+      { duration: REVEAL_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' },
+    );
+    anim.onfinish = () => setRevealing(false);
+    return () => anim.cancel();
+  }, [revealing]);
+
+  const nextPerson = () => {
+    setRevealing(false);
+    setMatch(null);
+    setStep((s) => s + 1);
+    setPhase('searching');
+    setRound((r) => r + 1);
+  };
+
+  const live = phase === 'live' && match !== null;
+
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-brk-bg-ink px-6 font-body text-brk-text-cream">
-      <style>{`
-        @keyframes brkCallIn { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
-        @keyframes brkCallPulse { 0% { transform: scale(0.6); opacity: 0.3 } 100% { transform: scale(1.6); opacity: 0 } }
-        /* Drift: one continuous move outwards along the avatar's angle (single segment = no speed jumps). */
-        @keyframes brkAvatarDrift {
-          from { transform: rotate(var(--a)) translateX(96px) rotate(calc(-1 * var(--a))) }
-          to   { transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) }
-        }
-        /* Fade: grow in gently, hold, then fade and shrink as it leaves. */
-        @keyframes brkAvatarFade {
-          0%   { opacity: 0; transform: scale(0.5) }
-          18%  { opacity: 1; transform: scale(1) }
-          62%  { opacity: 0.9; transform: scale(0.96) }
-          100% { opacity: 0; transform: scale(0.8) }
-        }
-      `}</style>
+    <>
+      {/* Search screen. Stays mounted under the call while it blurs in, dissolving into the blur. */}
+      {(!live || revealing) && (
+        <main
+          className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-brk-bg-ink px-6 py-20 font-body text-brk-text-cream"
+          style={
+            revealing
+              ? {
+                  opacity: 0,
+                  transform: 'scale(1.04)',
+                  filter: 'blur(24px)',
+                  transition: `opacity ${REVEAL_MS}ms ease, transform ${REVEAL_MS}ms cubic-bezier(0.22,1,0.36,1), filter ${REVEAL_MS * 0.6}ms ease`,
+                }
+              : undefined
+          }
+        >
+          <style>{`
+            @keyframes brkCallIn { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
+            @keyframes brkTextSwap { from { opacity: 0; transform: translateY(8px); filter: blur(4px) } to { opacity: 1; transform: none; filter: none } }
+            @keyframes brkDots { 0%, 20% { content: '' } 40% { content: '.' } 60% { content: '..' } 80%, 100% { content: '...' } }
+            .brk-dots::after { content: '...'; animation: brkDots 1.4s steps(1) infinite; display: inline-block; width: 1.2em; text-align: left }
+            @media (prefers-reduced-motion: reduce) { .brk-dots::after { animation: none } }
+          `}</style>
 
-      <button
-        type="button"
-        onClick={onLeave}
-        className="absolute left-4 top-4 flex h-11 animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_200ms_both] items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-sm text-brk-text-smoke backdrop-blur-md transition-colors hover:text-brk-text-cream sm:left-6 sm:top-6"
-      >
-        <ArrowLeft size={16} /> Leave
-      </button>
+          <FluidGlow color={color} />
 
-      {/* Background is solid from the first frame (Home fades to the same colour); only the content eases in. */}
-      <div className="flex flex-col items-center animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_80ms_both]">
-      {/* Searching pulse in the chosen mood's colour */}
-      <div className="relative grid h-40 w-40 place-items-center" aria-hidden="true">
-        {/* Grey glow: lightest at the centre of the circle, fading into the page */}
-        <div
-          className="pointer-events-none absolute left-1/2 top-1/2 h-[1100px] w-[1100px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(255,255,255,0.16) 0%, rgba(200,196,192,0.10) 10%, rgba(160,156,152,0.05) 26%, transparent 58%)',
-          }}
-        />
-        {[0, 1400, 2800].map((delay) => (
-          <span
-            key={delay}
-            className="absolute inset-0 rounded-full border-2"
-            style={{ borderColor: color, animation: `brkCallPulse 4.2s cubic-bezier(0.25, 0.6, 0.45, 1) ${delay}ms infinite both` }}
-          />
-        ))}
-        <span className="relative h-4 w-4 rounded-full" style={{ background: color, boxShadow: `0 0 24px ${color}` }} />
+          <button
+            type="button"
+            onClick={onLeave}
+            className="absolute left-4 top-4 z-10 flex h-11 animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_200ms_both] items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-sm text-brk-text-smoke backdrop-blur-md transition-colors hover:text-brk-text-cream sm:left-6 sm:top-6"
+          >
+            <ArrowLeft size={16} /> Leave
+          </button>
 
-        {/* People popping up on the ripples and floating away */}
-        <div className="pointer-events-none absolute left-1/2 top-1/2 motion-reduce:hidden">
-          {FLOATERS.map((f) => (
-            // Outer span moves, inner span fades/scales: two simple animations instead of one jumpy one.
-            <span
-              key={f.initials}
-              className="absolute"
-              style={
-                {
-                  width: f.size,
-                  height: f.size,
-                  marginLeft: -f.size / 2,
-                  marginTop: -f.size / 2,
-                  '--a': `${f.angle}deg`,
-                  '--r': `${240 + (f.size % 3) * 30}px`,
-                  animation: `brkAvatarDrift ${FLOAT_S}s cubic-bezier(0.25, 0.6, 0.45, 1) ${f.delay}s infinite both`,
-                  willChange: 'transform',
-                } as React.CSSProperties
-              }
+          {/* TODO: temporary shortcut while designing; remove once matching is real. */}
+          {searching && (
+            <button
+              type="button"
+              onClick={() => setPhase('matched')}
+              className="absolute right-4 top-4 z-10 flex h-11 animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_200ms_both] items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-sm text-brk-text-smoke backdrop-blur-md transition-colors hover:text-brk-text-cream sm:right-6 sm:top-6"
             >
-              <span
-                className="grid h-full w-full place-items-center rounded-full font-display font-extrabold shadow-[0_6px_18px_rgba(0,0,0,0.45)] ring-2 ring-white/15"
-                style={{
-                  fontSize: f.size * 0.36,
-                  background: f.bg,
-                  color: f.fg,
-                  animation: `brkAvatarFade ${FLOAT_S}s ease-in-out ${f.delay}s infinite both`,
-                  willChange: 'opacity, transform',
-                }}
-              >
-                {f.initials}
-              </span>
-            </span>
-          ))}
-        </div>
-      </div>
+              Skip to call <SkipForward size={16} />
+            </button>
+          )}
 
-      <h1 className="mt-10 text-center font-display text-[2rem] font-extrabold leading-tight tracking-tight sm:text-[2.5rem]">
-        Finding someone on your frequency
-      </h1>
-      <p className="mt-3 text-center text-[15px] text-brk-text-smoke" aria-live="polite">
-        {zone.label} · {zone.tagline}
-      </p>
-      </div>
-    </main>
+          {/* Background is solid from the first frame (Home fades to the same colour); only the content eases in. */}
+          <div
+            className="relative flex w-full flex-col items-center"
+          >
+            <div className="w-full animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_80ms_both]">
+              <CardStack step={step} matched={!searching} color={color} />
+            </div>
+
+            <div aria-live="polite" className="flex max-w-md flex-col items-center">
+              <h1
+                key={searching ? 'searching' : 'matched'}
+                className="mt-12 text-balance text-center font-display text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-[2.25rem]"
+                style={{ animation: 'brkTextSwap 600ms cubic-bezier(0.22,1,0.36,1) both' }}
+              >
+                {searching ? (
+                  QUERY[zone.color] ?? QUERY.lime
+                ) : (
+                  <>
+                    <span style={{ color }}>{front.name}</span> is on your frequency
+                  </>
+                )}
+              </h1>
+              <p
+                key={searching ? 'sub-searching' : 'sub-matched'}
+                className="mt-3 text-center text-[15px] text-brk-text-smoke"
+                style={{ animation: 'brkTextSwap 600ms cubic-bezier(0.22,1,0.36,1) 120ms both' }}
+              >
+                {searching ? (
+                  <span className="brk-dots">{zone.label} · shuffling through the lounge</span>
+                ) : (
+                  <span className="brk-dots">Connecting you now</span>
+                )}
+              </p>
+            </div>
+          </div>
+        </main>
+      )}
+
+      {/* Live call. While blurring in it sits fixed on top of the search screen. */}
+      {live && match && (
+        <main
+          ref={liveRef}
+          className={`${revealing ? 'fixed inset-0 z-40 overflow-hidden' : 'min-h-dvh'} bg-brk-bg-ink font-body text-brk-text-cream`}
+        >
+          <LiveCall person={match} remoteRef={remoteRef} entering={revealing} onSkip={nextPerson} onEnd={onLeave} />
+        </main>
+      )}
+    </>
   );
 };

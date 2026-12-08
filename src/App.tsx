@@ -369,9 +369,14 @@ export default function App() {
               }}
             />
           )}
-          {activeView === 'vault' && <VaultPage />}
-          {activeView === 'rolodex' && <NewRolodexPage />}
-          {activeView === 'profile' && <ProfilePage displayName={displayName} />}
+          {activeView === 'vault' && <VaultPage onNavigate={setActiveView} />}
+          {activeView === 'rolodex' && <NewRolodexPage onNavigate={setActiveView} />}
+          {activeView === 'profile' && <ProfilePage
+              displayName={displayName}
+              profile={memberProfile}
+              onNavigate={setActiveView}
+              onLanguagesChange={(languages) => setMemberProfile((p) => ({ ...p, languages }))}
+            />}
         </AppShell>
         <Toast message={toastMsg} />
       </>
