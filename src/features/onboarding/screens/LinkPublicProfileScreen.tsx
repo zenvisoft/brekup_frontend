@@ -1,7 +1,7 @@
 /** S7 · Optional: link public profile with consent */
 import React from 'react';
 import type { PublicProfilePlatform } from '../types';
-import { BottomActions, Button, Checkbox, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/ui';
+import { BottomActions, Button, Checkbox, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/lux';
 
 export interface LinkPublicProfileScreenProps {
   platform: PublicProfilePlatform | null;

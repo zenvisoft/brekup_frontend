@@ -9,6 +9,8 @@
  *  - Meme Vault capacity, and what Brekup Plus will add (7).
  * Real names, faces and social handles are never shown to other members.
  * The search screen's pointer-following glow sits behind the page.
+ *
+ * Luxury theme: a black-and-champagne member card, hairline panels, Playfair italic figures.
  */
 import React, { useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
@@ -35,16 +37,11 @@ import {
 } from 'lucide-react';
 import type { MemberProfile } from '../../types';
 import type { AppPage } from '../shell/TopNav';
-import { NEO_CSS } from '../call/neo';
-import { Button } from '../onboarding/components/ui';
+import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 import { readVault, VAULT_CAPACITY } from '../vault/vaultStore';
 import { FluidGlow } from '../call/FluidGlow';
 import { LinkedAccounts, type LinkedProfiles } from './LinkedAccounts';
 
-const PINK = 'var(--brk-cherry-500)';
-const COBALT = 'var(--brk-cobalt-400)';
-const INK = 'var(--brk-bg-ink)';
-const CREAM = '#FFF6E8';
 
 const LANGUAGE_OPTIONS = ['English', 'Hindi', 'Spanish', 'French', 'German', 'Portuguese', 'Tamil', 'Bengali', 'Japanese'];
 
@@ -75,7 +72,7 @@ const initials = (handle: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-/** Dark glass panel, same family as the call's Playground. */
+/** Hairline panel on a smoky surface. */
 const Panel: React.FC<{ title: string; icon: LucideIcon; action?: React.ReactNode; className?: string; children: React.ReactNode }> = ({
   title,
   icon: Icon,
@@ -83,31 +80,31 @@ const Panel: React.FC<{ title: string; icon: LucideIcon; action?: React.ReactNod
   className = '',
   children,
 }) => (
-  <section
-    className={`rounded-[28px] border border-white/10 p-5 sm:p-6 ${className}`}
-    style={{ background: 'linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02) 45%, color-mix(in oklab, var(--brk-cobalt-500) 8%, transparent))' }}
-  >
-    <header className="mb-4 flex items-center gap-2.5">
-      <Icon size={18} className="text-brk-text-smoke" />
-      <h2 className="font-display text-lg font-extrabold tracking-tight">{title}</h2>
+  <section className={`border border-lux-line-soft bg-[color-mix(in_srgb,var(--lux-surface)_70%,transparent)] p-6 backdrop-blur-sm sm:p-7 ${className}`}>
+    <header className="mb-5 flex items-center gap-3 border-b border-lux-line-soft pb-4">
+      <Icon size={17} strokeWidth={1.5} className="text-lux-champagne" />
+      <h2 className="font-lux-label text-[13px] text-lux-ivory">{title}</h2>
       {action && <div className="ml-auto">{action}</div>}
     </header>
     {children}
   </section>
 );
 
-/** Cream neobrutal stat tile. */
-const Stat: React.FC<{ value: React.ReactNode; label: string; quip: string; pop: string }> = ({ value, label, quip, pop }) => (
-  <div
-    className="brk-neo rounded-2xl border-[3px] p-3.5"
-    style={{ borderColor: INK, background: CREAM, color: INK, ['--pop' as string]: pop } as React.CSSProperties}
-  >
-    <div className="font-display text-[2rem] font-black leading-none tabular-nums">{value}</div>
-    <div className="mt-1.5 text-[11px] font-extrabold uppercase tracking-wide">{label}</div>
-    <div className="mt-0.5 text-[11px] font-semibold italic opacity-60">{quip}</div>
+/** One figure in the breakup record: big italic number, spaced label, a wry line. */
+const Stat: React.FC<{ value: React.ReactNode; label: string; quip: string }> = ({ value, label, quip }) => (
+  <div className="px-4 py-1 first:pl-0">
+    <div className="font-lux-display text-[2.6rem] italic leading-none tabular-nums text-lux-ivory">{value}</div>
+    <div className="mt-3 font-lux-label text-[12px] text-lux-champagne">{label}</div>
+    <div className="mt-1 text-[12px] italic text-lux-taupe">{quip}</div>
   </div>
 );
 
+/** Small count tag for panel headers, e.g. "2 left". */
+const Count: React.FC<{ value: React.ReactNode; suffix: string }> = ({ value, suffix }) => (
+  <span className="font-lux-label text-[12px] text-lux-taupe">
+    <span className="font-lux-display text-[15px] normal-case italic tracking-normal text-lux-champagne">{value}</span> {suffix}
+  </span>
+);
 export interface ProfilePageProps {
   displayName?: string;
   profile: MemberProfile;
@@ -166,96 +163,83 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
     onLanguagesChange(has ? profile.languages.filter((l) => l !== lang) : [...profile.languages, lang]);
   };
 
-  const enter = (i: number) => ({ animation: `brkProfIn 600ms cubic-bezier(0.22,1,0.36,1) ${i * 70}ms both` });
+  const enter = (i: number) => ({ animation: `luxProfIn 800ms cubic-bezier(0.22,1,0.36,1) ${i * 80}ms both` });
+  const firstName = displayName?.trim().split(/\s+/)[0];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <style>{`
-        ${NEO_CSS}
-        @keyframes brkProfIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
-        @keyframes brkPassIn { from { opacity: 0; transform: translateY(20px) rotate(-7deg) } to { opacity: 1; transform: rotate(-2deg) } }
-        @media (prefers-reduced-motion: reduce) { .brk-prof * { animation: none !important } }
+        @keyframes luxProfIn { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
+        @keyframes luxPassIn { from { opacity: 0; transform: translateY(24px) } to { opacity: 1; transform: none } }
+        @media (prefers-reduced-motion: reduce) { .lux-prof * { animation: none !important } }
       `}</style>
 
       {/* The pointer-following glow from the call search screen, behind everything */}
-      <FluidGlow color={PINK} />
+      <FluidGlow color="var(--lux-garnet)" lux />
 
-      <div className="brk-prof relative flex flex-col gap-5">
-        {/* ── Hero: member pass + intro ─────────────────────────── */}
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:gap-12">
-          {/* Member pass: landscape, photo on the left, a few facts on the right */}
-          <div className="relative mx-auto w-full max-w-[520px] pb-3 pr-3">
+      <div className="lux-prof relative flex flex-col gap-6">
+        {/* ── Hero: member card + intro ─────────────────────────── */}
+        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)] lg:gap-16">
+          {/* Member card: landscape, photo on the left, a few facts on the right */}
+          <div className="relative mx-auto w-full max-w-[540px]">
             <div
-              className="relative flex flex-col overflow-hidden rounded-[30px] border-[3px] sm:flex-row"
+              className="relative flex flex-col overflow-hidden border border-lux-champagne bg-lux-onyx p-2 shadow-[0_50px_90px_-30px_rgba(0,0,0,0.95)] sm:flex-row"
               style={{
-                borderColor: INK,
-                background: CREAM,
-                color: INK,
-                boxShadow: `12px 12px 0 0 ${PINK}`,
-                animation: 'brkPassIn 700ms cubic-bezier(0.22,1,0.36,1) both',
-                transform: 'rotate(-1.5deg)',
+                background: 'radial-gradient(90% 70% at 100% 0%, color-mix(in srgb, var(--lux-oxblood) 90%, transparent), transparent 70%), var(--lux-onyx)',
+                animation: 'luxPassIn 900ms cubic-bezier(0.22,1,0.36,1) both',
               }}
             >
+              {/* Inner hairline */}
+              <span aria-hidden="true" className="pointer-events-none absolute inset-2 border border-lux-line" />
+
               {/* Photo: your verified selfie. Only you see it here; matches see it only after you both verify. */}
-              <div className="relative aspect-[4/3] shrink-0 border-b-[3px] sm:aspect-auto sm:w-[40%] sm:border-b-0 sm:border-r-[3px]" style={{ borderColor: INK }}>
+              <div className="relative m-3 aspect-[4/3] shrink-0 overflow-hidden sm:aspect-auto sm:w-[38%]">
                 {photoOk ? (
                   <img
                     src={MOCK.photo}
                     alt="Your verified selfie"
                     className="absolute inset-0 h-full w-full object-cover"
+                    style={{ filter: 'saturate(0.65) contrast(1.05)' }}
                     onError={() => setPhotoOk(false)}
                   />
                 ) : (
-                  <div
-                    className="absolute inset-0 grid place-items-center font-display text-6xl font-black text-white"
-                    style={{ background: `linear-gradient(135deg, ${PINK}, ${COBALT})` }}
-                  >
-                    {initials(handle)}
-                  </div>
+                  <div className="absolute inset-0 grid place-items-center bg-lux-oxblood font-lux-display text-6xl italic text-lux-champagne">{initials(handle)}</div>
                 )}
-                <span
-                  className="absolute bottom-4 left-4 inline-flex -rotate-3 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-white"
-                  style={{ borderColor: INK, background: 'var(--brk-cobalt-500)', boxShadow: `3px 3px 0 0 ${INK}` }}
-                >
-                  <BadgeCheck size={13} strokeWidth={3} /> Verified
+                <div className="pointer-events-none absolute inset-1.5 border border-lux-line" />
+                <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 border border-lux-champagne bg-[color-mix(in_srgb,var(--lux-onyx)_70%,transparent)] px-2 py-1 font-lux-label text-[11px] text-lux-champagne backdrop-blur-sm">
+                  <BadgeCheck size={12} strokeWidth={1.5} /> Verified
                 </span>
               </div>
 
               {/* Details */}
-              <div className="flex min-w-0 flex-1 flex-col justify-between gap-7 p-6 sm:p-7">
-                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider opacity-60">
+              <div className="relative flex min-w-0 flex-1 flex-col justify-between gap-7 px-5 pb-6 pt-4 sm:py-6 sm:pl-3 sm:pr-7">
+                <div className="flex items-center justify-between font-lux-label text-[11px] text-lux-taupe">
                   <span>brekup.com</span>
-                  <span>Member pass</span>
+                  <span className="text-lux-champagne">Member</span>
                 </div>
 
                 <div>
-                  <div className="font-display text-[1.9rem] font-black leading-[0.95] tracking-tight">{handleName}</div>
-                  {handleNo && (
-                    <div className="mt-1.5 font-display text-[1.4rem] font-black leading-none" style={{ color: PINK }}>
-                      {handleNo}
-                    </div>
-                  )}
-                  <span
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-[11px] font-black uppercase text-white"
-                    style={{ borderColor: INK, background: PINK }}
-                  >
-                    <Zap size={12} strokeWidth={3} /> {MOCK.vibe}
+                  <div className="font-lux-display text-[2.1rem] italic leading-[0.95] text-lux-ivory">{handleName}</div>
+                  {handleNo && <div className="mt-2 font-lux-label text-[14px] tracking-[0.3em] text-lux-champagne">{handleNo}</div>}
+                  <span className="mt-4 inline-flex items-center gap-1.5 bg-lux-garnet px-2.5 py-1 font-lux-label text-[11px] text-lux-ivory">
+                    <Zap size={11} strokeWidth={1.5} /> {MOCK.vibe}
                   </span>
                 </div>
 
-                <dl className="space-y-3 text-sm">
-                  <div className="flex items-baseline justify-between gap-4 border-t-2 border-dashed pt-3" style={{ borderColor: INK }}>
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wide opacity-60">Since</dt>
-                    <dd className="font-display font-black">{MOCK.memberSince}</dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="shrink-0 text-[11px] font-extrabold uppercase tracking-wide opacity-60">Vouched by</dt>
-                    <dd className="truncate font-display font-black">{MOCK.invitedBy}</dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wide opacity-60">Checks</dt>
-                    <dd className="flex items-center gap-1 font-display font-black">
-                      <ShieldCheck size={14} strokeWidth={2.5} style={{ color: 'var(--brk-cobalt-500)' }} /> 18+ · Selfie · Phone
+                <dl className="text-sm">
+                  {[
+                    ['Since', MOCK.memberSince],
+                    ['Vouched by', MOCK.invitedBy],
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex items-baseline justify-between gap-4 border-t border-lux-line-soft py-2.5">
+                      <dt className="shrink-0 font-lux-label text-[11px] text-lux-taupe">{k}</dt>
+                      <dd className="truncate font-lux-display italic text-lux-ivory">{v}</dd>
+                    </div>
+                  ))}
+                  <div className="flex items-baseline justify-between gap-4 border-t border-lux-line-soft pt-2.5">
+                    <dt className="font-lux-label text-[11px] text-lux-taupe">Checks</dt>
+                    <dd className="flex items-center gap-1.5 font-lux-label text-[11px] text-lux-ivory">
+                      <ShieldCheck size={13} strokeWidth={1.5} className="text-lux-champagne" /> 18+ · Selfie · Phone
                     </dd>
                   </div>
                 </dl>
@@ -265,26 +249,26 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
 
           {/* Intro */}
           <div style={enter(1)}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs text-brk-text-smoke">
-              <EyeOff size={13} /> Only you can see this page
-            </span>
-            <h1 className="mt-4 font-display text-[2.4rem] font-extrabold leading-[1.02] tracking-tight sm:text-[3.1rem]">
-              {displayName ? `Hey ${displayName.trim().split(/\s+/)[0]},` : 'Hey you,'}
+            <Eyebrow>
+              <EyeOff size={12} strokeWidth={1.5} /> Only you can see this page
+            </Eyebrow>
+            <h1 className="mt-6 font-lux-display text-[2.6rem] uppercase leading-[0.94] tracking-[-0.04em] sm:text-[3.6rem]">
+              {firstName ? `Hey ${firstName},` : 'Hey you,'}
               <br />
-              <span style={{ color: PINK }}>
+              <Accent>
                 serial <span className="whitespace-nowrap">breaker-upper.</span>
-              </span>
+              </Accent>
             </h1>
-            <p className="mt-4 max-w-md text-[15px] leading-relaxed text-brk-text-smoke">
-              {MOCK.certificates} breakups, zero regrets. Matches only ever see <b className="text-brk-text-cream">{handle}</b>, your vibe and your
-              language. Never your name, your socials or your face before it’s verified.
+            <p className="mt-6 max-w-md text-[15px] leading-relaxed text-lux-taupe">
+              {MOCK.certificates} breakups, zero regrets. Matches only ever see <span className="text-lux-ivory">{handle}</span>, your vibe and your language.
+              Never your name, your socials or your face before it’s verified.
             </p>
-            {/* Same buttons as the lounge: shared primary, and the shared (rounded) secondary */}
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button onClick={() => onNavigate('home')} icon={<Sparkles size={18} />} arrow={false} className="!w-auto">
+            {/* Two equal halves on one line */}
+            <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
+              <Button onClick={() => onNavigate('home')} icon={<Sparkles size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
                 Find a table
               </Button>
-              <Button variant="secondary" onClick={() => onNavigate('vault')} icon={<Archive size={18} />} arrow={false} className="!w-auto">
+              <Button variant="secondary" onClick={() => onNavigate('vault')} icon={<Archive size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
                 Meme Vault
               </Button>
             </div>
@@ -292,103 +276,85 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
         </div>
 
         {/* ── Breakup record + standing ─────────────────────────── */}
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-3">
           <div style={enter(2)} className="md:col-span-2">
             <Panel title="Breakup record" icon={Ticket} className="h-full">
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-                <Stat value={MOCK.calls} label="Calls" quip="3 minutes each, tops" pop={PINK} />
-                <Stat value={MOCK.certificates} label="Certificates" quip="All amicable" pop={COBALT} />
-                <Stat value={`${agreeRate}%`} label="Debates agreed" quip={agreeRate < 50 ? 'Contrarian, noted' : 'Suspiciously agreeable'} pop={PINK} />
-                <Stat value={vaultCount} label="Memes stolen" quip={vaultCount ? 'Light-fingered' : 'Innocent. For now.'} pop={COBALT} />
+              <div className="grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:divide-x sm:divide-lux-line-soft">
+                <Stat value={MOCK.calls} label="Calls" quip="3 minutes each, tops" />
+                <Stat value={MOCK.certificates} label="Certificates" quip="All amicable" />
+                <Stat value={`${agreeRate}%`} label="Debates agreed" quip={agreeRate < 50 ? 'Contrarian, noted' : 'Suspiciously agreeable'} />
+                <Stat value={vaultCount} label="Memes stolen" quip={vaultCount ? 'Light-fingered' : 'Innocent. For now.'} />
               </div>
-              <p className="mt-4 text-[13px] text-brk-text-smoke">
-                <b className="text-brk-text-cream">{MOCK.rolodex} people</b> made it into your Rolodex. The rest got a certificate.
+              <p className="mt-6 border-t border-lux-line-soft pt-4 text-[13px] text-lux-taupe">
+                <span className="text-lux-ivory">{MOCK.rolodex} people</span> made it into your Rolodex. The rest got a certificate.
               </p>
             </Panel>
           </div>
 
           <div style={enter(3)}>
             <Panel title="Standing" icon={ShieldCheck} className="h-full">
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-5">
                 {/* Trust ring */}
                 <div className="relative h-24 w-24 shrink-0">
                   <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-                    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="10" />
+                    <circle cx="50" cy="50" r="44" fill="none" stroke="var(--lux-line-soft)" strokeWidth="1" />
                     <circle
                       cx="50"
                       cy="50"
-                      r="42"
+                      r="44"
                       fill="none"
-                      stroke={PINK}
-                      strokeWidth="10"
-                      strokeLinecap="round"
-                      strokeDasharray={`${(MOCK.trust / 100) * 263.9} 263.9`}
+                      stroke="var(--lux-champagne)"
+                      strokeWidth="2"
+                      strokeDasharray={`${(MOCK.trust / 100) * 276.5} 276.5`}
                     />
                   </svg>
                   <div className="absolute inset-0 grid place-items-center text-center">
                     <div>
-                      <div className="font-display text-2xl font-black leading-none">{MOCK.trust}</div>
-                      <div className="text-[9px] font-bold uppercase tracking-wide text-brk-text-smoke">Trust</div>
+                      <div className="font-lux-display text-[1.9rem] italic leading-none text-lux-ivory">{MOCK.trust}</div>
+                      <div className="mt-1 font-lux-label text-[11px] text-lux-taupe">Trust</div>
                     </div>
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <div className="font-display text-base font-extrabold">Good standing</div>
-                  <p className="mt-0.5 text-xs leading-snug text-brk-text-smoke">Be kind, don’t record, and vouch for good people. It keeps your score up.</p>
+                  <div className="font-lux-display text-[1.3rem] italic text-lux-champagne">Good standing</div>
+                  <p className="mt-1 text-[13px] leading-snug text-lux-taupe">Be kind, don’t record, and vouch for good people. It keeps your score up.</p>
                 </div>
               </div>
 
-              <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-3">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span>Capture strikes</span>
-                  <span className="text-brk-text-smoke">{MOCK.strikes} of 3</span>
+              <div className="mt-6 border-t border-lux-line-soft pt-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-lux-label text-[12px] text-lux-ivory">Capture strikes</span>
+                  <span className="font-lux-label text-[12px] text-lux-taupe">{MOCK.strikes} of 3</span>
                 </div>
-                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                <div className="mt-3 flex gap-3">
                   {[0, 1, 2].map((i) => (
-                    <span key={i} className="h-2 rounded-full" style={{ background: i < MOCK.strikes ? PINK : 'rgba(255,255,255,0.12)' }} />
+                    <span key={i} className={`h-3 w-3 rotate-45 border ${i < MOCK.strikes ? 'border-lux-garnet-light bg-lux-garnet' : 'border-lux-line'}`} />
                   ))}
                 </div>
-                <p className="mt-2 text-[11px] text-brk-text-smoke">Clean record. Screenshots are not a personality.</p>
+                <p className="mt-3 text-[12px] italic text-lux-taupe">Clean record. Screenshots are not a personality.</p>
               </div>
             </Panel>
           </div>
         </div>
 
         {/* ── Invites + matching ─────────────────────────────────── */}
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-3">
           <div style={enter(4)} className="md:col-span-2">
-            <Panel
-              title="Invites"
-              icon={Ticket}
-              className="h-full"
-              action={
-                <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs font-bold">
-                  <span style={{ color: PINK }}>{invitesLeft}</span> left
-                </span>
-              }
-            >
-              <p className="-mt-1 mb-4 text-[13px] text-brk-text-smoke">
-                Each code works once and expires after {MOCK.inviteDays} days. If someone you invite gets banned, your trust score takes the hit. Choose
-                wisely.
+            <Panel title="Invites" icon={Ticket} className="h-full" action={<Count value={invitesLeft} suffix="left" />}>
+              <p className="-mt-1 mb-5 text-[13px] leading-relaxed text-lux-taupe">
+                Each code works once and expires after {MOCK.inviteDays} days. If someone you invite gets banned, your trust score takes the hit. Choose wisely.
               </p>
-              <ul className="flex flex-col gap-2.5">
+              <ul className="border-t border-lux-line-soft">
                 {profile.inviteCodes.map((c) => (
-                  <li
-                    key={c.code}
-                    className="flex flex-wrap items-center gap-3 rounded-2xl border px-3.5 py-3"
-                    style={{
-                      borderColor: c.used ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.15)',
-                      background: c.used ? 'transparent' : 'rgba(255,255,255,0.04)',
-                    }}
-                  >
+                  <li key={c.code} className="flex flex-wrap items-center gap-3 border-b border-lux-line-soft py-3.5">
                     <span
-                      className={`font-mono text-[15px] font-bold tracking-wider ${c.used ? 'text-brk-text-smoke line-through decoration-2' : ''}`}
+                      className={`font-lux-label text-[15px] tracking-[0.28em] ${c.used ? 'text-lux-taupe line-through decoration-lux-taupe' : 'text-lux-ivory'}`}
                     >
                       {c.code}
                     </span>
                     {c.used ? (
-                      <span className="ml-auto text-xs text-brk-text-smoke">
-                        Used by <b className="text-brk-text-cream">{c.usedBy}</b>
+                      <span className="ml-auto text-[12px] text-lux-taupe">
+                        Used by <span className="font-lux-display italic text-lux-ivory">{c.usedBy}</span>
                       </span>
                     ) : (
                       <span className="ml-auto flex gap-2">
@@ -396,66 +362,58 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
                           type="button"
                           onClick={() => copy(c.code)}
                           aria-label={`Copy ${c.code}`}
-                          className="flex h-9 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-xs font-bold transition-colors hover:bg-white/10"
+                          className="flex h-9 items-center gap-1.5 border border-lux-line px-3 font-lux-label text-[12px] text-lux-ivory transition-colors duration-300 hover:border-lux-champagne hover:text-lux-champagne"
                         >
-                          {copied === c.code ? <Check size={14} /> : <Copy size={14} />}
+                          {copied === c.code ? <Check size={13} strokeWidth={1.5} /> : <Copy size={13} strokeWidth={1.5} />}
                           {copied === c.code ? 'Copied' : 'Copy'}
                         </button>
                         <button
                           type="button"
                           onClick={() => share(c.code)}
-                          className="brk-neo-btn flex h-9 items-center gap-1.5 rounded-xl border-2 px-3 text-xs font-black"
-                          style={{ borderColor: INK, background: CREAM, color: INK }}
+                          className="flex h-9 items-center gap-1.5 bg-lux-garnet px-3 font-lux-label text-[12px] text-lux-ivory transition-colors duration-300 hover:bg-lux-garnet-hover"
                         >
-                          <Share2 size={14} /> Send invite
+                          <Share2 size={13} strokeWidth={1.5} /> Send invite
                         </button>
                       </span>
                     )}
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-[11px] text-white/45">Earn more invites by being good company.</p>
+              <p className="mt-4 text-[12px] italic text-lux-taupe">Earn more invites by being good company.</p>
             </Panel>
           </div>
 
           <div style={enter(5)}>
             <Panel title="Matching" icon={Gauge} className="h-full">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span>Matches today</span>
-                <span>
-                  <span style={{ color: PINK }}>{profile.dailyTokensRemaining}</span>
-                  <span className="text-brk-text-smoke"> / {profile.dailyTokensMax} left</span>
-                </span>
+              <div className="flex items-center justify-between">
+                <span className="font-lux-label text-[12px] text-lux-ivory">Matches today</span>
+                <Count value={profile.dailyTokensRemaining} suffix={`/ ${profile.dailyTokensMax} left`} />
               </div>
-              <div className="mt-2 flex gap-1">
+              <div className="mt-3 flex flex-wrap gap-2.5">
                 {Array.from({ length: profile.dailyTokensMax }, (_, i) => (
                   <span
                     key={i}
-                    className="h-6 flex-1 rounded-md border"
-                    style={{
-                      background: i < profile.dailyTokensRemaining ? PINK : 'transparent',
-                      borderColor: i < profile.dailyTokensRemaining ? 'transparent' : 'rgba(255,255,255,0.15)',
-                    }}
+                    className={`h-3 w-3 rotate-45 border ${i < profile.dailyTokensRemaining ? 'border-lux-champagne bg-lux-champagne' : 'border-lux-line'}`}
                   />
                 ))}
               </div>
-              <p className="mt-2 text-[11px] text-brk-text-smoke">Refills at midnight.</p>
+              <p className="mt-3 text-[12px] italic text-lux-taupe">Refills at midnight.</p>
 
-              <div className="mt-5 flex items-center gap-2 text-xs font-bold">
-                <Languages size={14} className="text-brk-text-smoke" /> Languages you match in
+              <div className="mt-6 flex items-center gap-2 border-t border-lux-line-soft pt-4 font-lux-label text-[12px] text-lux-ivory">
+                <Languages size={14} strokeWidth={1.5} className="text-lux-champagne" /> Languages you match in
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {profile.languages.map((l) => (
-                  <span key={l} className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] py-1 pl-3 pr-1 text-xs font-semibold">
+                  <span key={l} className="inline-flex items-center gap-1 border border-lux-line py-1 pl-3 pr-1 text-[13px] text-lux-ivory">
                     {l}
                     <button
                       type="button"
                       onClick={() => toggleLanguage(l)}
                       disabled={profile.languages.length === 1}
                       aria-label={`Remove ${l}`}
-                      className="grid h-5 w-5 place-items-center rounded-full text-brk-text-smoke transition-colors hover:bg-white/15 hover:text-brk-text-cream disabled:opacity-30"
+                      className="grid h-5 w-5 place-items-center text-lux-taupe transition-colors hover:text-lux-champagne disabled:opacity-30"
                     >
-                      <X size={12} />
+                      <X size={12} strokeWidth={1.5} />
                     </button>
                   </span>
                 ))}
@@ -463,51 +421,43 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
                   type="button"
                   onClick={() => setAddingLang((a) => !a)}
                   aria-expanded={addingLang}
-                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-white/25 px-3 py-1 text-xs font-semibold text-brk-text-smoke transition-colors hover:text-brk-text-cream"
+                  className="inline-flex items-center gap-1 border border-dashed border-lux-line px-3 py-1 font-lux-label text-[12px] text-lux-taupe transition-colors hover:border-lux-champagne hover:text-lux-champagne"
                 >
-                  <Plus size={12} /> Add
+                  <Plus size={12} strokeWidth={1.5} /> Add
                 </button>
               </div>
               {addingLang && (
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <div className="mt-3 flex flex-wrap gap-2">
                   {LANGUAGE_OPTIONS.filter((l) => !profile.languages.includes(l)).map((l) => (
                     <button
                       key={l}
                       type="button"
                       onClick={() => toggleLanguage(l)}
-                      className="rounded-full border border-white/10 px-3 py-1 text-xs text-brk-text-smoke transition-colors hover:border-white/30 hover:text-brk-text-cream"
+                      className="border border-lux-line-soft px-3 py-1 text-[13px] text-lux-taupe transition-colors hover:border-lux-champagne hover:text-lux-ivory"
                     >
                       {l}
                     </button>
                   ))}
                 </div>
               )}
-              <p className="mt-3 text-[11px] text-white/45">We match on vibe, mood and language. Nothing else.</p>
+              <p className="mt-4 text-[12px] italic text-lux-taupe">We match on vibe, mood and language. Nothing else.</p>
             </Panel>
           </div>
         </div>
 
         {/* ── Linked profiles ─────────────────────────────────────── */}
         <div style={enter(6)}>
-          <Panel
-            title="Linked profiles"
-            icon={Link2}
-            action={
-              <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs font-bold">
-                <span style={{ color: PINK }}>{linkedCount}</span> of 3 linked
-              </span>
-            }
-          >
-            <p className="-mt-1 mb-4 text-[13px] text-brk-text-smoke">
-              Only our reviewers see these, to check you’re a real human. Matches never do. Linking more can speed up a review; detaching never costs you
-              your membership.
+          <Panel title="Linked profiles" icon={Link2} action={<Count value={linkedCount} suffix="of 3 linked" />}>
+            <p className="-mt-1 mb-5 text-[13px] leading-relaxed text-lux-taupe">
+              Only our reviewers see these, to check you’re a real human. Matches never do. Linking more can speed up a review; detaching never costs you your
+              membership.
             </p>
             <LinkedAccounts value={linked} onChange={setLinked} />
           </Panel>
         </div>
 
         {/* ── Vault + Plus ───────────────────────────────────────── */}
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-3">
           <div style={enter(7)}>
             <Panel
               title="Meme Vault"
@@ -517,21 +467,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
                 <button
                   type="button"
                   onClick={() => onNavigate('vault')}
-                  className="flex items-center gap-1 text-xs font-bold transition-opacity hover:opacity-80"
-                  style={{ color: PINK }}
+                  className="flex items-center gap-1 font-lux-label text-[12px] text-lux-champagne transition-colors hover:text-lux-champagne-soft"
                 >
-                  Open <ArrowUpRight size={13} />
+                  Open <ArrowUpRight size={13} strokeWidth={1.5} />
                 </button>
               }
             >
-              <div className="font-display text-[2.2rem] font-black leading-none">
+              <div className="font-lux-display text-[2.8rem] italic leading-none text-lux-ivory">
                 {vaultCount}
-                <span className="text-base text-brk-text-smoke"> / {VAULT_CAPACITY}</span>
+                <span className="ml-1 font-lux-label text-[13px] not-italic text-lux-taupe">/ {VAULT_CAPACITY}</span>
               </div>
-              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full" style={{ width: `${Math.max(2, (vaultCount / VAULT_CAPACITY) * 100)}%`, background: PINK }} />
+              <div className="mt-5 h-px bg-lux-line-soft">
+                <div className="h-px bg-lux-champagne" style={{ width: `${Math.max(2, (vaultCount / VAULT_CAPACITY) * 100)}%` }} />
               </div>
-              <p className="mt-3 text-[13px] text-brk-text-smoke">
+              <p className="mt-4 text-[13px] text-lux-taupe">
                 {vaultCount ? 'Stolen fair and square. Steal more on your next call.' : 'Empty. Tap Steal on a meme someone shows you.'}
               </p>
             </Panel>
@@ -539,27 +488,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
 
           <div style={enter(8)} className="md:col-span-2">
             <section
-              className="relative h-full overflow-hidden rounded-[28px] border-[3px] p-5 sm:p-6"
-              style={{ borderColor: INK, background: CREAM, color: INK, boxShadow: `8px 8px 0 0 ${COBALT}` }}
+              className="relative h-full border border-lux-champagne p-6 sm:p-7"
+              style={{ background: 'radial-gradient(80% 90% at 100% 0%, color-mix(in srgb, var(--lux-garnet) 30%, transparent), transparent 70%), var(--lux-oxblood)' }}
             >
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Crown size={20} />
-                <h2 className="font-display text-xl font-black tracking-tight">Brekup Plus</h2>
-                <span className="rotate-2 rounded-md border-2 px-1.5 py-0.5 text-[10px] font-black uppercase text-white" style={{ borderColor: INK, background: PINK }}>
-                  Coming soon
-                </span>
+              <span aria-hidden="true" className="pointer-events-none absolute inset-2 border border-lux-line" />
+              <div className="relative flex flex-wrap items-center gap-3">
+                <Crown size={20} strokeWidth={1.25} className="text-lux-champagne" />
+                <h2 className="font-lux-display text-[1.7rem] italic leading-none text-lux-ivory">Brekup Plus</h2>
+                <span className="border border-lux-champagne px-2 py-0.5 font-lux-label text-[11px] text-lux-champagne">Coming soon</span>
               </div>
-              <p className="mt-1.5 text-[13px] font-semibold opacity-70">Core matching stays free, forever. Plus is for the regulars.</p>
-              <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
+              <p className="relative mt-3 text-[13px] text-lux-taupe">Core matching stays free, forever. Plus is for the regulars.</p>
+              <ul className="relative mt-5 grid gap-x-6 sm:grid-cols-2">
                 {[
                   ['Premium moods', 'Late Night Deep Thoughts, Gaming Duo Search'],
                   ['No daily cap', 'Match as much as your social battery allows'],
                   ['Custom pass borders', 'Make your member pass a little extra'],
                   ['Bigger Vault', 'Room for your entire meme heist'],
                 ].map(([t, d]) => (
-                  <li key={t} className="rounded-2xl border-2 bg-white px-3.5 py-2.5" style={{ borderColor: INK }}>
-                    <div className="font-display text-sm font-black">{t}</div>
-                    <div className="text-[12px] font-semibold opacity-60">{d}</div>
+                  <li key={t} className="flex gap-3 border-t border-lux-line py-3.5">
+                    <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rotate-45 bg-lux-champagne" />
+                    <div>
+                      <div className="font-lux-label text-[12px] text-lux-ivory">{t}</div>
+                      <div className="mt-0.5 text-[12px] text-lux-taupe">{d}</div>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -568,15 +519,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
         </div>
 
         {/* ── Account ────────────────────────────────────────────── */}
-        <div style={enter(9)} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-5 text-[13px] text-brk-text-smoke">
+        <div style={enter(9)} className="flex flex-wrap items-center gap-x-7 gap-y-2 border-t border-lux-line pt-6 font-lux-label text-[12px] text-lux-taupe">
           {/* TODO: wire these once the pages exist */}
           {['House rules', 'Privacy', 'Help'].map((l) => (
-            <button key={l} type="button" className="transition-colors hover:text-brk-text-cream">
+            <button key={l} type="button" className="transition-colors hover:text-lux-ivory">
               {l}
             </button>
           ))}
-          <button type="button" className="ml-auto flex items-center gap-1.5 transition-colors hover:text-brk-text-cream">
-            <LogOut size={14} /> Sign out
+          <button type="button" className="ml-auto flex items-center gap-1.5 transition-colors hover:text-lux-ivory">
+            <LogOut size={14} strokeWidth={1.5} /> Sign out
           </button>
         </div>
       </div>

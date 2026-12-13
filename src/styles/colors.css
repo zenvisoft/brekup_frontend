@@ -85,4 +85,36 @@
   --brk-accent-cobalt: var(--brk-cobalt-500);
   --brk-accent-lime: var(--brk-lime-300);
   --brk-accent-amber: var(--brk-amber-400);
+
+  /* ── Luxury theme · "Garnet and champagne" (redesign, onboarding first) ──
+   * Tailwind: bg-lux-onyx, text-lux-champagne, border-lux-line …
+   * Garnet is the only filled colour; champagne is used for details only. */
+  --lux-onyx: #0A0708;        /* page base */
+  --lux-surface: #130C0E;     /* cards, inputs */
+  --lux-oxblood: #2B0E14;     /* sections, selected states */
+  --lux-garnet: #8E1B32;      /* primary buttons, brand red */
+  --lux-garnet-hover: #A4233D;
+  --lux-garnet-light: #E07A8C; /* error text on onyx */
+  --lux-champagne: #C9A66B;   /* accent words, eyebrows, hairlines */
+  --lux-champagne-soft: #E2CB9C;
+  --lux-ivory: #F3EDE2;       /* text */
+  --lux-taupe: #A39689;       /* muted text (lightened for contrast on onyx and oxblood) */
+  --lux-line: rgba(201, 166, 107, 0.22);  /* champagne hairline */
+  --lux-line-soft: rgba(243, 237, 226, 0.1);
+}
+
+/* Luxury theme type: Playfair Display (display), Inter for labels and body.
+ * Labels were Barlow Condensed, but a narrow face in spaced capitals is hard to read at 11–12px. */
+.font-lux-display {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 400;
+}
+.font-lux-label {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.font-lux-body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }

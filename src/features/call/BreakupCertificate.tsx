@@ -2,15 +2,15 @@
  * Breakup Certificate (PRD 6.3): when a call ends without a Keep in Touch, both people get a silly,
  * shareable souvenir: "X and Y officially broke up on <date>. Reason: couldn't agree if cereal is soup."
  *
- * Shown in a Popup: the certificate itself (cream paper, ink outlines, a "NO HARD FEELINGS" stamp
- * that thumps down) next to what happens now (find another table, share, download).
+ * Shown in a Popup: the certificate itself (luxury theme: an engraved ivory card with a champagne
+ * double frame and a garnet wax seal that presses down) next to what happens now
+ * (find another table, share, download).
  * Handles only, never real names; no video, locations or save decisions.
  */
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { Check, Download, Lock, LogOut, Share2, Shuffle } from 'lucide-react';
+import { Check, Download, HeartCrack, Lock, LogOut, Share2, Shuffle } from 'lucide-react';
 import { Popup } from './Popup';
-import { Button } from '../onboarding/components/ui';
-import { PINK } from './Playground';
+import { Accent, Button } from '../onboarding/components/lux';
 
 export interface Debate {
   question: string;
@@ -38,8 +38,9 @@ export interface BreakupCertificateProps {
   onClose?: () => void;
 }
 
-const COBALT = 'var(--brk-cobalt-500)';
-const INK = 'var(--brk-bg-ink)';
+/** Ink on the ivory card, and a darker taupe that stays legible on it. */
+const INK = 'var(--lux-onyx)';
+const INK_MUTED = '#6E625A';
 
 const duration = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`);
 
@@ -60,7 +61,11 @@ const verdictFor = (debates: Debate[]) => {
   return 'Some common ground. Not enough to build a sequel on.';
 };
 
-/** A shareable PNG of the certificate, drawn on a canvas. */
+/** Read a theme colour for the canvas (CSS variables don't work there). */
+const themeColor = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
+/** A shareable PNG of the certificate, drawn on a canvas in the same ivory / champagne / garnet look. */
 const drawPng = (lines: { you: string; partner: string; date: string; reason: string; caseNo: string }) => {
   const w = 1080;
   const h = 1350;
@@ -69,58 +74,146 @@ const drawPng = (lines: { you: string; partner: string; date: string; reason: st
   c.height = h;
   const g = c.getContext('2d');
   if (!g) return null;
-  const css = getComputedStyle(document.documentElement);
-  const ink = css.getPropertyValue('--brk-bg-ink').trim() || '#14121c';
-  const pink = css.getPropertyValue('--brk-cherry-500').trim() || '#FF3D5E';
-  const cream = '#FFF6E8';
-  g.fillStyle = ink;
+  const onyx = themeColor('--lux-onyx', '#0A0708');
+  const ivory = themeColor('--lux-ivory', '#F3EDE2');
+  const champagne = themeColor('--lux-champagne', '#C9A66B');
+  const garnet = themeColor('--lux-garnet', '#8E1B32');
+  const SERIF = "'Playfair Display', Georgia, serif";
+  const LABEL = "'Barlow Condensed', 'Arial Narrow', sans-serif";
+
+  // Onyx surround, ivory card, champagne double frame
+  g.fillStyle = onyx;
   g.fillRect(0, 0, w, h);
-  g.fillStyle = pink;
-  g.fillRect(96, 116, w - 176, h - 216);
-  g.fillStyle = cream;
-  g.strokeStyle = ink;
-  g.lineWidth = 8;
-  g.fillRect(80, 100, w - 176, h - 216);
-  g.strokeRect(80, 100, w - 176, h - 216);
-  g.fillStyle = ink;
+  const x = 90;
+  const y = 90;
+  const cw = w - 180;
+  const ch = h - 180;
+  g.fillStyle = ivory;
+  g.fillRect(x, y, cw, ch);
+  g.strokeStyle = champagne;
+  g.lineWidth = 3;
+  g.strokeRect(x + 28, y + 28, cw - 56, ch - 56);
+  g.lineWidth = 1.5;
+  g.strokeRect(x + 40, y + 40, cw - 80, ch - 80);
+  // Corner diamonds
+  g.fillStyle = champagne;
+  for (const [cx, cy] of [
+    [x + 28, y + 28],
+    [x + cw - 28, y + 28],
+    [x + 28, y + ch - 28],
+    [x + cw - 28, y + ch - 28],
+  ]) {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(Math.PI / 4);
+    g.fillRect(-9, -9, 18, 18);
+    g.restore();
+  }
+
   g.textAlign = 'center';
-  const wrap = (text: string, y: number, size: number, weight = 800, max = w - 300) => {
-    g.font = `${weight} ${size}px system-ui, sans-serif`;
-    const words = text.split(' ');
+  const text = (t: string, ty: number, font: string, color: string, spacing = 0) => {
+    g.font = font;
+    g.fillStyle = color;
+    (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${spacing}px`;
+    g.fillText(t, w / 2, ty);
+  };
+  const wrap = (t: string, ty: number, size: number, font: string, color: string, max = cw - 220) => {
+    g.font = font;
+    g.fillStyle = color;
+    const words = t.split(' ');
     let line = '';
     for (const word of words) {
       const next = line ? `${line} ${word}` : word;
       if (g.measureText(next).width > max && line) {
-        g.fillText(line, w / 2 - 8, y);
+        g.fillText(line, w / 2, ty);
         line = word;
-        y += size * 1.25;
+        ty += size * 1.3;
       } else line = next;
     }
-    g.fillText(line, w / 2 - 8, y);
-    return y + size * 1.25;
+    g.fillText(line, w / 2, ty);
+    return ty + size * 1.3;
   };
-  wrap(`brekup.com · CASE ${lines.caseNo}`, 190, 28, 700);
-  wrap('BY THE POWER VESTED IN A THREE-MINUTE TIMER', 280, 26, 700);
-  let y = wrap('Officially', 420, 96, 900);
-  y = wrap('Broken Up', y - 10, 96, 900);
-  y = wrap(`${lines.you}  ×  ${lines.partner}`, y + 60, 64, 900);
-  y = wrap(`on ${lines.date}`, y, 34, 600);
-  wrap(`Reason: ${lines.reason}`, y + 60, 40, 800);
+
+  text(`BREKUP.COM  ·  CASE ${lines.caseNo}`, 220, `500 26px ${LABEL}`, onyx, 6);
+  text('BY THE POWER VESTED IN A THREE-MINUTE TIMER', 300, `500 24px ${LABEL}`, '#6E625A', 5);
+  text('OFFICIALLY', 420, `400 64px ${SERIF}`, onyx, 2);
+  text('Broken Up', 530, `italic 400 120px ${SERIF}`, garnet);
+  text(`${lines.you}   ·   ${lines.partner}`, 680, `italic 400 64px ${SERIF}`, onyx);
+  text(`parted ways on ${lines.date}`, 740, `400 30px ${SERIF}`, '#6E625A');
+  g.strokeStyle = champagne;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(w / 2 - 260, 810);
+  g.lineTo(w / 2 + 260, 810);
+  g.stroke();
+  text('GROUNDS FOR BREAKUP', 870, `500 24px ${LABEL}`, garnet, 6);
+  wrap(lines.reason, 930, 40, `400 40px ${SERIF}`, onyx);
+
+  // Garnet wax seal
   g.save();
-  g.translate(w - 300, h - 330);
-  g.rotate(-0.22);
-  g.strokeStyle = pink;
-  g.fillStyle = pink;
-  g.lineWidth = 8;
-  g.strokeRect(-190, -70, 380, 140);
-  g.font = '900 48px system-ui, sans-serif';
-  g.fillText('NO HARD', 0, -8);
-  g.fillText('FEELINGS', 0, 46);
+  g.translate(w - 300, h - 310);
+  g.fillStyle = garnet;
+  g.beginPath();
+  g.arc(0, 0, 110, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = ivory;
+  g.globalAlpha = 0.6;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(0, 0, 92, 0, Math.PI * 2);
+  g.stroke();
+  g.globalAlpha = 1;
+  g.fillStyle = ivory;
+  g.font = `500 22px ${LABEL}`;
+  g.fillText('NO HARD', 0, -6);
+  g.fillText('FEELINGS', 0, 24);
   g.restore();
-  g.font = '700 26px system-ui, sans-serif';
-  g.fillStyle = ink;
-  g.fillText('Strictly platonic. Delightfully brief.', w / 2 - 8, h - 160);
+
+  text('Strictly platonic. Delightfully brief.', h - 170, `italic 400 30px ${SERIF}`, '#6E625A');
   return c;
+};
+
+/** Small champagne diamond, used as an ornament between lines. */
+const Ornament: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span aria-hidden="true" className={`flex items-center justify-center gap-3 ${className}`}>
+    <span className="h-px w-12 bg-lux-champagne opacity-70" />
+    <span className="h-1.5 w-1.5 rotate-45 bg-lux-champagne" />
+    <span className="h-px w-12 bg-lux-champagne opacity-70" />
+  </span>
+);
+
+/** Garnet wax seal with "No hard feelings" running round the edge; presses down onto the card. */
+const WaxSeal: React.FC = () => {
+  const id = useId().replace(/:/g, '');
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute -bottom-5 -right-4 h-[104px] w-[104px] sm:-right-6 sm:h-[118px] sm:w-[118px]"
+      style={{ opacity: 0, animation: 'luxSeal 700ms cubic-bezier(0.22,1,0.36,1) 1000ms both' }}
+    >
+      <svg viewBox="0 0 120 120" className="h-full w-full drop-shadow-[0_10px_14px_rgba(0,0,0,0.35)]">
+        <defs>
+          <radialGradient id={`${id}-wax`} cx="38%" cy="32%" r="75%">
+            <stop offset="0" stopColor="var(--lux-garnet-hover)" />
+            <stop offset="0.7" stopColor="var(--lux-garnet)" />
+            <stop offset="1" stopColor="var(--lux-oxblood)" />
+          </radialGradient>
+          <path id={`${id}-ring`} d="M60,60 m-41,0 a41,41 0 1,1 82,0 a41,41 0 1,1 -82,0" />
+        </defs>
+        {/* Slightly irregular wax edge */}
+        <path
+          d="M60 3 C72 4 79 9 88 13 C99 18 105 27 110 38 C116 49 117 60 115 71 C113 83 106 93 97 101 C88 109 76 115 63 116 C49 117 38 113 28 106 C18 99 10 89 6 77 C2 65 3 52 7 41 C12 29 19 20 30 13 C39 7 49 2 60 3 Z"
+          fill={`url(#${id}-wax)`}
+        />
+        <circle cx="60" cy="60" r="33" fill="none" stroke="var(--lux-ivory)" strokeOpacity="0.45" strokeWidth="0.8" />
+        <circle cx="60" cy="60" r="49" fill="none" stroke="var(--lux-ivory)" strokeOpacity="0.3" strokeWidth="0.8" />
+        <text fill="var(--lux-ivory)" fillOpacity="0.9" textLength="250" lengthAdjust="spacing" style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 9.5 }}>
+          <textPath href={`#${id}-ring`}>NO HARD FEELINGS · NO HARD FEELINGS ·</textPath>
+        </text>
+      </svg>
+      <HeartCrack size={26} strokeWidth={1.5} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-lux-ivory" />
+    </div>
+  );
 };
 
 export const BreakupCertificate: React.FC<BreakupCertificateProps> = ({ open, you, partner, seconds, debates, shares, onNext, onLeave, onClose = onNext }) => {
@@ -161,182 +254,163 @@ export const BreakupCertificate: React.FC<BreakupCertificateProps> = ({ open, yo
   };
 
   const stat = (value: string, label: string) => (
-    <div className="rounded-xl border-2 px-2 py-2 text-center" style={{ borderColor: INK }}>
-      <div className="font-display text-xl font-black leading-none sm:text-[1.7rem]">{value}</div>
-      <div className="mt-1 text-[9px] font-bold uppercase leading-tight tracking-wide opacity-70">{label}</div>
+    <div className="px-1 text-center">
+      <div className="font-lux-display text-[1.5rem] italic leading-none sm:text-[1.8rem]" style={{ color: INK }}>
+        {value}
+      </div>
+      <div className="mt-1.5 font-lux-label text-[11px] leading-tight" style={{ color: INK_MUTED }}>
+        {label}
+      </div>
     </div>
   );
 
+  const secondary =
+    'flex h-12 items-center justify-center gap-2 border border-lux-line font-lux-label text-[12px] text-lux-ivory transition-colors duration-300 hover:border-lux-champagne hover:text-lux-champagne';
+
   return (
-    <Popup open={open} onClose={onClose} labelledBy={titleId} width={1040} bleed className="p-5 sm:p-8 md:py-10 md:pl-0 md:pr-12">
+    <Popup open={open} onClose={onClose} labelledBy={titleId} width={1060} bleed lux className="p-6 sm:p-9 md:py-12 md:pl-0 md:pr-14">
       <style>{`
-        @keyframes brkCertIn { from { opacity: 0; transform: translateY(24px) rotate(-6deg) scale(0.92) } to { opacity: 1; transform: rotate(-1.5deg) } }
-        @keyframes brkStamp { 0% { opacity: 0; transform: rotate(-14deg) scale(2.6) } 60% { opacity: 1; transform: rotate(-14deg) scale(0.92) } 100% { opacity: 1; transform: rotate(-14deg) scale(1) } }
-        @keyframes brkHeart { 0%, 100% { transform: translateX(0) rotate(0) } 50% { transform: translateX(var(--dx)) rotate(var(--r)) } }
-        @media (prefers-reduced-motion: reduce) { .brk-cert, .brk-cert * { animation: none !important } }
+        @keyframes luxCertIn { from { opacity: 0; transform: translateY(28px) rotate(-3deg) } to { opacity: 1; transform: rotate(-1.2deg) } }
+        @keyframes luxSeal { 0% { opacity: 0; transform: scale(1.5) rotate(-24deg) } 100% { opacity: 1; transform: scale(1) rotate(-12deg) } }
+        @media (prefers-reduced-motion: reduce) { .lux-cert, .lux-cert * { animation: none !important; opacity: 1 !important } }
       `}</style>
 
-      <div className="grid items-center gap-7 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-12">
-        {/* The certificate */}
-        <div className="brk-cert relative mx-auto w-full max-w-[480px] pb-2 pr-2 md:-my-20 md:-ml-14 md:mr-0">
+      <div className="grid items-center gap-9 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-14">
+        {/* The certificate: an ivory card */}
+        <div className="lux-cert relative mx-auto w-full max-w-[470px] md:-my-20 md:-ml-12 md:mr-0">
           <div
-            className="relative rounded-[26px] border-[3px] p-6 sm:p-8"
+            className="relative p-3 shadow-[0_50px_90px_-30px_rgba(0,0,0,0.95)]"
             style={{
-              borderColor: INK,
-              background: '#FFF6E8',
+              background: 'var(--lux-ivory)',
               color: INK,
-              boxShadow: `10px 10px 0 0 ${PINK}, 0 40px 80px -30px rgba(0,0,0,0.85)`,
-              transform: 'rotate(-1.5deg)',
-              animation: 'brkCertIn 700ms cubic-bezier(0.22,1,0.36,1) 120ms both',
+              transform: 'rotate(-1.2deg)',
+              animation: 'luxCertIn 900ms cubic-bezier(0.22,1,0.36,1) 120ms both',
             }}
           >
-            {/* Header row */}
-            <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider">
-              <span className="font-display text-sm normal-case tracking-normal">brekup.com</span>
-              <span className="rounded-full border-2 px-2 py-0.5" style={{ borderColor: INK }}>
-                Case {caseNo}
-              </span>
-            </div>
+            {/* Champagne double frame with corner diamonds */}
+            <div className="relative border-[1.5px] border-lux-champagne p-1">
+              {['-left-[5px] -top-[5px]', '-right-[5px] -top-[5px]', '-bottom-[5px] -left-[5px]', '-bottom-[5px] -right-[5px]'].map((pos) => (
+                <span key={pos} aria-hidden="true" className={`absolute h-2 w-2 rotate-45 bg-lux-champagne ${pos}`} />
+              ))}
+              <div className="border border-lux-champagne px-6 pb-8 pt-6 sm:px-8 sm:pb-9 sm:pt-7" style={{ borderColor: 'color-mix(in srgb, var(--lux-champagne) 60%, transparent)' }}>
+                {/* Header row */}
+                <div className="flex items-center justify-between font-lux-label text-[11px]" style={{ color: INK_MUTED }}>
+                  <span>brekup.com</span>
+                  <span>Case {caseNo}</span>
+                </div>
 
-            <p className="mt-5 text-center text-[10px] font-extrabold uppercase tracking-[0.18em] opacity-60">
-              By the power vested in a three-minute timer
-            </p>
-            <h3 className="mt-1 text-center font-display text-[2.6rem] font-black leading-[0.95] tracking-tight sm:text-[3.3rem]">
-              Officially
-              <br />
-              <span className="relative inline-block">
-                Broken Up
-                {/* Scribbled underline */}
-                <svg aria-hidden="true" viewBox="0 0 200 12" className="absolute -bottom-2 left-0 h-3 w-full" preserveAspectRatio="none">
-                  <path d="M2 8 C 40 2, 70 12, 110 6 S 170 2, 198 7" fill="none" stroke={PINK} strokeWidth="4" strokeLinecap="round" />
-                </svg>
-              </span>
-            </h3>
+                <p className="mt-6 text-center font-lux-label text-[11px]" style={{ color: INK_MUTED }}>
+                  By the power vested in a three-minute timer
+                </p>
+                <h3 className="mt-3 text-center">
+                  <span className="block font-lux-display text-[1.7rem] uppercase leading-none tracking-[0.06em] sm:text-[2rem]">Officially</span>
+                  <span className="mt-1 block font-lux-display text-[3.1rem] italic leading-[1] tracking-[-0.02em] text-lux-garnet sm:text-[3.8rem]">
+                    Broken Up
+                  </span>
+                </h3>
+                <Ornament className="mt-4" />
 
-            {/* The couple, split by a broken heart */}
-            <div className="mt-7 flex items-center justify-center gap-3 font-display text-2xl font-black sm:text-[1.9rem]">
-              <span className="truncate">{you}</span>
-              <span aria-hidden="true" className="relative inline-flex text-xl">
-                <span className="inline-block" style={{ animation: 'brkHeart 2.4s ease-in-out infinite', ['--dx' as string]: '-3px', ['--r' as string]: '-12deg' }}>
-                  💔
-                </span>
-              </span>
-              <span className="truncate">{partner}</span>
-            </div>
-            <p className="mt-1 text-center text-xs font-semibold opacity-70">parted ways on {date}</p>
+                {/* The couple */}
+                <div className="mt-5 flex items-center justify-center gap-4 font-lux-display text-[1.6rem] italic leading-none sm:text-[1.9rem]">
+                  <span className="truncate">{you}</span>
+                  <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rotate-45 bg-lux-garnet" />
+                  <span className="truncate">{partner}</span>
+                </div>
+                <p className="mt-2 text-center font-lux-display text-[13px]" style={{ color: INK_MUTED }}>
+                  parted ways on {date}
+                </p>
 
-            {/* Reason */}
-            <div className="mt-4 rounded-2xl border-2 px-3.5 py-3" style={{ borderColor: INK, background: 'white' }}>
-              <div className="text-[10px] font-extrabold uppercase tracking-wider" style={{ color: PINK }}>
-                Grounds for breakup
-              </div>
-              <p className="mt-1 font-display text-[15px] font-extrabold leading-snug sm:text-lg">{reason.text}</p>
-              {reason.debate && (
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-black uppercase">
-                  {[
-                    { who: you, v: reason.debate.mine },
-                    { who: partner, v: reason.debate.theirs },
-                  ].map(({ who, v }) => (
-                    <span
-                      key={who}
-                      className="rounded-full border-2 px-2 py-0.5 text-white"
-                      style={{ borderColor: INK, background: v === 'yes' ? PINK : COBALT }}
-                    >
-                      {who} · {v}
-                    </span>
+                {/* Reason */}
+                <div className="mt-6 border-y py-4 text-center" style={{ borderColor: 'color-mix(in srgb, var(--lux-champagne) 55%, transparent)' }}>
+                  <div className="font-lux-label text-[11px] text-lux-garnet">Grounds for breakup</div>
+                  <p className="mt-2 font-lux-display text-[1.05rem] leading-snug sm:text-[1.15rem]">{reason.text}</p>
+                  {reason.debate && (
+                    <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                      {[
+                        { who: you, v: reason.debate.mine },
+                        { who: partner, v: reason.debate.theirs },
+                      ].map(({ who, v }) => (
+                        <span
+                          key={who}
+                          className={`border px-2 py-0.5 font-lux-label text-[11px] ${v === 'yes' ? 'border-lux-garnet bg-lux-garnet text-lux-ivory' : ''}`}
+                          style={v === 'yes' ? undefined : { borderColor: INK, color: INK }}
+                        >
+                          {who} · {v}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Stats */}
+                <div className="mt-4 grid grid-cols-3 divide-x divide-lux-champagne">
+                  {stat(duration(seconds), 'of quality bickering')}
+                  {stat(debates.length ? `${agreed}/${debates.length}` : '0', 'debates agreed')}
+                  {stat(String(shares), shares === 1 ? 'post shown' : 'posts shown')}
+                </div>
+                <p className="mt-3 text-center font-lux-display text-[13px] italic" style={{ color: INK_MUTED }}>
+                  {verdictFor(debates)}
+                </p>
+
+                {/* Signatures */}
+                <div className="mt-6 grid grid-cols-2 gap-6 pr-16 sm:pr-20">
+                  {[you, partner].map((n) => (
+                    <div key={n}>
+                      <div className="truncate border-b pb-1 font-lux-display text-[1.25rem] italic" style={{ borderColor: INK }}>
+                        {n}
+                      </div>
+                      <div className="mt-1.5 font-lux-label text-[11px]" style={{ color: INK_MUTED }}>
+                        Signed, reluctantly
+                      </div>
+                    </div>
                   ))}
                 </div>
-              )}
+              </div>
             </div>
-
-            {/* Stats */}
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {stat(duration(seconds), 'of quality bickering')}
-              {stat(debates.length ? `${agreed}/${debates.length}` : '0', 'debates agreed')}
-              {stat(String(shares), shares === 1 ? 'post shown' : 'posts shown')}
-            </div>
-            <p className="mt-2.5 text-center text-[11px] font-bold italic opacity-75">{verdictFor(debates)}</p>
-
-            {/* Signatures */}
-            <div className="mt-4 grid grid-cols-2 gap-4 text-[10px] font-bold uppercase tracking-wide opacity-80">
-              {[you, partner].map((n) => (
-                <div key={n}>
-                  <div className="truncate border-b-2 pb-0.5 font-display text-lg font-black normal-case italic tracking-normal" style={{ borderColor: INK }}>
-                    {n}
-                  </div>
-                  <div className="mt-1">Signed, reluctantly</div>
-                </div>
-              ))}
-            </div>
-
-            {/* The stamp */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-6 right-5 rounded-lg border-[3px] px-3 py-1 text-center font-display text-base font-black uppercase leading-tight tracking-wider mix-blend-multiply"
-              style={{
-                borderColor: PINK,
-                color: PINK,
-                outline: `2px solid ${PINK}`,
-                outlineOffset: '2px',
-                opacity: 0,
-                animation: 'brkStamp 520ms cubic-bezier(0.34,1.4,0.64,1) 900ms both',
-              }}
-            >
-              No hard
-              <br />
-              feelings
-            </div>
+            <WaxSeal />
           </div>
         </div>
 
         {/* What now */}
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
-            <Check size={13} style={{ color: PINK }} /> Call complete · no sequel
+          <span className="inline-flex items-center gap-2 border border-lux-line-soft px-3 py-1.5 font-lux-label text-[12px] text-lux-taupe">
+            <Check size={13} strokeWidth={1.5} className="text-lux-champagne" /> Call complete · no sequel
           </span>
-          <h2 id={titleId} className="mt-4 text-balance font-display text-[2rem] font-extrabold leading-[1.05] tracking-tight sm:text-[3rem]">
+          <h2 id={titleId} className="mt-6 font-lux-display text-[2.4rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.2rem]">
             It’s not you.
             <br />
-            It’s the timer.
+            <Accent>It’s the timer.</Accent>
           </h2>
-          <p className="mt-3 text-[15px] leading-snug text-brk-text-smoke sm:text-[17px]">
+          <p className="mt-5 text-[15px] leading-relaxed text-lux-taupe sm:text-[16px]">
             Not every chat needs a season two. Here’s a souvenir of {duration(seconds)} well spent.
           </p>
 
-          <p className="mt-5 flex gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-[13px] leading-snug text-brk-text-smoke">
-            <Lock size={16} className="mt-0.5 shrink-0 text-brk-text-cream" />
+          <p className="mt-6 flex gap-3 border-l border-lux-champagne bg-[color-mix(in_srgb,var(--lux-oxblood)_55%,transparent)] py-3 pl-4 pr-4 text-[13px] leading-relaxed text-lux-taupe">
+            <Lock size={15} strokeWidth={1.5} className="mt-0.5 shrink-0 text-lux-champagne" />
             No Rolodex connection was made. Who saved whom stays private; it never shows on the certificate.
           </p>
 
-          <div className="mt-6">
-            <Button onClick={onNext} icon={<Shuffle size={18} />} arrow={false}>
+          <div className="mt-7">
+            <Button onClick={onNext} icon={<Shuffle size={17} strokeWidth={1.5} />} arrow={false}>
               Find another table
             </Button>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={share}
-              className="flex h-12 items-center justify-center gap-2 rounded-full border-2 border-white/20 text-sm font-bold transition-[background-color,border-color] hover:border-white/40 hover:bg-white/[0.06]"
-            >
-              {copied ? <Check size={16} /> : <Share2 size={16} />} {copied ? 'Copied!' : 'Share'}
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <button type="button" onClick={share} className={secondary}>
+              {copied ? <Check size={15} strokeWidth={1.5} /> : <Share2 size={15} strokeWidth={1.5} />} {copied ? 'Copied' : 'Share'}
             </button>
-            <button
-              type="button"
-              onClick={download}
-              className="flex h-12 items-center justify-center gap-2 rounded-full border-2 border-white/20 text-sm font-bold transition-[background-color,border-color] hover:border-white/40 hover:bg-white/[0.06]"
-            >
-              <Download size={16} /> Download
+            <button type="button" onClick={download} className={secondary}>
+              <Download size={15} strokeWidth={1.5} /> Download
             </button>
           </div>
-          <p className="mt-2.5 text-[11px] leading-snug text-white/45">Handles only. No video, locations or private choices.</p>
+          <p className="mt-3 text-[12px] leading-relaxed text-lux-taupe">Handles only. No video, locations or private choices.</p>
 
           <button
             type="button"
             onClick={onLeave}
-            className="-ml-2 mt-3 inline-flex items-center gap-2 rounded-full px-2 py-1.5 text-[13px] text-brk-text-smoke transition-colors hover:text-brk-text-cream"
+            className="mt-5 inline-flex items-center gap-2 py-1.5 font-lux-label text-[12px] text-lux-taupe transition-colors duration-300 hover:text-lux-ivory"
           >
-            <LogOut size={14} /> Leave the lounge
+            <LogOut size={14} strokeWidth={1.5} /> Leave the lounge
           </button>
         </div>
       </div>

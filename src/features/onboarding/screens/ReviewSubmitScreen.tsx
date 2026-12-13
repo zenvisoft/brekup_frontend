@@ -2,7 +2,7 @@
 import React from 'react';
 import { AlertCircle, Sparkles } from 'lucide-react';
 import type { OnboardingDraft, OnboardingStep } from '../types';
-import { Banner, BottomActions, Button, Card, ScreenTitle, StepHeader, Tag, TextLink } from '../components/ui';
+import { Banner, BottomActions, Button, Card, ScreenTitle, StepHeader, Tag, TextLink } from '../components/lux';
 
 export interface ReviewSubmitScreenProps {
   draft: OnboardingDraft;
@@ -18,12 +18,12 @@ export interface ReviewSubmitScreenProps {
 const METHOD_LABEL = { google: 'Google', apple: 'Apple', phone: 'Phone' } as const;
 
 const Row: React.FC<{ label: string; value: React.ReactNode; onEdit?: () => void }> = ({ label, value, onEdit }) => (
-  <div className="flex items-start justify-between gap-4 border-b border-brk-line-chrome py-4 last:border-0 last:pb-0 first:pt-0">
+  <div className="flex items-start justify-between gap-4 border-b border-lux-line py-4 last:border-0 last:pb-0 first:pt-0">
     <div className="flex flex-col gap-1">
-      <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-brk-text-ash">{label}</span>
-      <span className="text-[15px] text-brk-text-cream">{value}</span>
+      <span className="font-lux-label text-[12px] text-lux-taupe">{label}</span>
+      <span className="text-[15px] text-lux-ivory">{value}</span>
     </div>
-    {onEdit && <TextLink onClick={onEdit}>Edit</TextLink>}
+    {onEdit && <TextLink onClick={onEdit} className="text-sm">Edit</TextLink>}
   </div>
 );
 
@@ -44,8 +44,8 @@ export const ReviewSubmitScreen: React.FC<ReviewSubmitScreenProps> = ({
     <div className="flex flex-col gap-4">
       <div>
         {draft.applicantType === 'invited' ? (
-          <Tag tone="lime">
-            <Sparkles size={12} /> Priority · invited{draft.invitedBy ? ` by ${draft.invitedBy}` : ''}
+          <Tag tone="gold">
+            <Sparkles size={11} strokeWidth={1.5} /> Priority · invited{draft.invitedBy ? ` by ${draft.invitedBy}` : ''}
           </Tag>
         ) : (
           <Tag tone="neutral">Standard application</Tag>
@@ -69,7 +69,7 @@ export const ReviewSubmitScreen: React.FC<ReviewSubmitScreenProps> = ({
       </Card>
 
       {error && (
-        <Banner tone="error" icon={<AlertCircle size={18} />}>
+        <Banner tone="error" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
           {error}
         </Banner>
       )}

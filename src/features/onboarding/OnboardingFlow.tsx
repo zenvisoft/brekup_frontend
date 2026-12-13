@@ -19,7 +19,7 @@ import type {
 } from './types';
 import * as api from '../../services/onboarding/onboardingService';
 import { COMMUNITY_RULES, COMMUNITY_RULES_VERSION, INTEREST_OPTIONS, LANGUAGE_OPTIONS } from '../../constants/onboardingOptions';
-import { OnboardingShell } from './components/ui';
+import { OnboardingShell } from './components/lux';
 import { HeroPanel } from './components/HeroPanel';
 import { DevScenarioPanel } from './components/DevScenarioPanel';
 import { SplashScreen } from './screens/SplashScreen';

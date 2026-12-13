@@ -1,6 +1,6 @@
 /** S5 · Basic Profile: display name, languages, interests */
 import React from 'react';
-import { BottomActions, Button, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/ui';
+import { BottomActions, Button, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/lux';
 
 export interface BasicProfileScreenProps {
   displayName: string;

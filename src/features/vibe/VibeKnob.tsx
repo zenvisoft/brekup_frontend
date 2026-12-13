@@ -20,6 +20,8 @@ export interface VibeKnobProps {
   /** Fired when the user lets go (pointer up), handy for saving. */
   onCommit?: (value: number) => void;
   className?: string;
+  /** 'lux': luxury theme (taupe → champagne → garnet light, champagne bezel). Default: the original neon look. */
+  variant?: 'classic' | 'lux';
 }
 
 const STEPS = 40; // detents across the sweep
@@ -55,9 +57,20 @@ export const lightColor = (f: number) => {
     : `color-mix(in oklab, var(--brk-cherry-400) ${blend(0.6, 0.73)}%, var(--brk-lime-300))`;
 };
 
+/** Luxury theme: taupe (low battery) → champagne (casual chill) → garnet light (chaotic energy). */
+export const luxLightColor = (f: number) => {
+  const t = Math.min(1, Math.max(0, f));
+  const blend = (from: number, to: number) => Math.round(Math.min(1, Math.max(0, (t - from) / (to - from))) * 100);
+  return t <= 0.5
+    ? `color-mix(in oklab, var(--lux-champagne) ${blend(0.2, 0.42)}%, var(--lux-taupe))`
+    : `color-mix(in oklab, var(--lux-garnet-light) ${blend(0.58, 0.8)}%, var(--lux-champagne))`;
+};
+
 export const zoneFor =(v: number) => VIBE_DIAL_ZONES.find((z) => v <= z.max) ?? VIBE_DIAL_ZONES[VIBE_DIAL_ZONES.length - 1];
 
-export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, className = '' }) => {
+export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, className = '', variant = 'classic' }) => {
+  const lux = variant === 'lux';
+  const colorAt = lux ? luxLightColor : lightColor;
   const knobRef = useRef<HTMLDivElement>(null);
   const stepRef = useRef(toStep(value));
   const drag = useRef<{ lastAngle: number; accum: number; lastT: number } | null>(null);
@@ -166,7 +179,7 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
   const fraction = step / STEPS;
   const zone = zoneFor(value);
   const glowId = `vibe-glow-${useId().replace(/:/g, '')}`;
-  const tipColor = lightColor(fraction);
+  const tipColor = colorAt(fraction);
 
   return (
     <div className={`relative aspect-square w-full select-none ${className}`}>
@@ -182,7 +195,7 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
           </filter>
         </defs>
         {/* Unlit track */}
-        <path d={arcPath(START, START + SWEEP)} fill="none" strokeWidth={ARC_WIDTH} strokeLinecap="round" style={{ stroke: 'var(--brk-neutral-800)' }} />
+        <path d={arcPath(START, START + SWEEP)} fill="none" strokeWidth={ARC_WIDTH} strokeLinecap="round" style={{ stroke: lux ? 'var(--lux-line-soft)' : 'var(--brk-neutral-800)' }} />
         {/* Lit part, drawn as short segments so the colour can follow the curve */}
         <g filter={`url(#${glowId})`}>
           {Array.from({ length: Math.round(fraction * SEGS) }, (_, i) => (
@@ -192,12 +205,12 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
               fill="none"
               strokeWidth={ARC_WIDTH}
               strokeLinecap={i === 0 ? 'round' : 'butt'}
-              style={{ stroke: lightColor((i + 0.5) / SEGS) }}
+              style={{ stroke: colorAt((i + 0.5) / SEGS) }}
             />
           ))}
           {/* Glowing tip at the current position */}
-          <circle cx={polar(angle).x} cy={polar(angle).y} r={2.1} style={{ fill: lightColor(fraction) }} />
-          <circle cx={polar(angle).x} cy={polar(angle).y} r={0.9} style={{ fill: '#fff' }} />
+          <circle cx={polar(angle).x} cy={polar(angle).y} r={2.1} style={{ fill: colorAt(fraction) }} />
+          <circle cx={polar(angle).x} cy={polar(angle).y} r={0.9} style={{ fill: lux ? 'var(--lux-ivory)' : '#fff' }} />
         </g>
       </svg>
 
@@ -216,12 +229,16 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onKeyDown={onKeyDown}
-        className="absolute inset-[14%] cursor-grab touch-none rounded-full outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-brk-cobalt-400 focus-visible:ring-offset-4 focus-visible:ring-offset-brk-bg-ink"
+        className={`absolute inset-[14%] cursor-grab touch-none rounded-full outline-none active:cursor-grabbing focus-visible:ring-offset-4 ${
+          lux ? 'focus-visible:ring-1 focus-visible:ring-lux-champagne focus-visible:ring-offset-lux-onyx' : 'focus-visible:ring-2 focus-visible:ring-brk-cobalt-400 focus-visible:ring-offset-brk-bg-ink'
+        }`}
         style={{
           // Outer bevel: light from the top-left, deep drop shadow below.
           background: 'linear-gradient(150deg, #3b3734 0%, #1d1a19 45%, #0d0c0b 100%)',
           boxShadow:
-            '0 40px 60px -18px rgba(0,0,0,0.9), 0 14px 24px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.14), inset 0 -2px 3px rgba(0,0,0,0.6)',
+            '0 40px 60px -18px rgba(0,0,0,0.9), 0 14px 24px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.14), inset 0 -2px 3px rgba(0,0,0,0.6)' +
+            // Lux: a thin champagne bezel around the metal.
+            (lux ? ', 0 0 0 1px color-mix(in srgb, var(--lux-champagne) 55%, transparent), 0 0 0 7px var(--lux-onyx), 0 0 0 8px var(--lux-line)' : ''),
         }}
       >
         {/* Face: stays put so the lighting doesn't rotate with the knob */}
@@ -241,6 +258,8 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
               'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.35) 0deg 1deg, rgba(0,0,0,0.35) 1deg 3deg)',
           }}
         />
+        {/* Lux: engraved inner ring on the face */}
+        {lux && <div className="absolute inset-[22%] rounded-full border border-lux-line" />}
         {/* Rotating layer: the indicator line */}
         <div
           className="absolute inset-0"
@@ -251,7 +270,7 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
         >
           <span
             className="absolute left-1/2 top-[9%] h-[15%] w-[3px] -translate-x-1/2 rounded-full"
-            style={{ background: tipColor, boxShadow: `0 0 10px ${tipColor}, 0 0 2px #fff` }}
+            style={{ background: tipColor, boxShadow: lux ? `0 0 8px ${tipColor}` : `0 0 10px ${tipColor}, 0 0 2px #fff` }}
           />
         </div>
       </div>

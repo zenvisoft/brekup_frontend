@@ -3,16 +3,12 @@
  * LinkedIn or X). Only reviewers ever see them; matches never do. Each one can be connected (handle +
  * consent, same as onboarding) or detached (with an inline "are you sure").
  *
- * Rendered inside the Profile page's Panel.
+ * Rendered inside the Profile page's Panel. Luxury theme: hairline tiles, garnet / champagne actions.
  */
 import React, { useState } from 'react';
 import { Check, Instagram, Link2, Linkedin, Unlink, X as Close } from 'lucide-react';
 import type { PublicProfilePlatform } from '../onboarding/types';
-import { Checkbox, TextInput } from '../onboarding/components/ui';
-
-const PINK = 'var(--brk-cherry-500)';
-const INK = 'var(--brk-bg-ink)';
-const CREAM = '#FFF6E8';
+import { Checkbox, TextInput } from '../onboarding/components/lux';
 
 /** The X logo (lucide has no current one). */
 const XLogo: React.FC<{ size?: number | string }> = ({ size = 18 }) => (
@@ -29,7 +25,9 @@ const PLATFORMS: { id: PublicProfilePlatform; label: string; placeholder: string
 
 export type LinkedProfiles = Partial<Record<PublicProfilePlatform, string>>;
 
-const smallBtn = 'flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors';
+const smallBtn = 'flex h-10 items-center justify-center gap-2 px-3.5 font-lux-label text-[12px] transition-colors duration-300';
+const outlineBtn = `${smallBtn} border border-lux-line text-lux-ivory hover:border-lux-champagne hover:text-lux-champagne`;
+const solidBtn = `${smallBtn} bg-lux-garnet text-lux-ivory hover:bg-lux-garnet-hover disabled:cursor-not-allowed disabled:bg-transparent disabled:text-lux-taupe disabled:ring-1 disabled:ring-inset disabled:ring-lux-line-soft`;
 
 const AccountTile: React.FC<{
   platform: (typeof PLATFORMS)[number];
@@ -51,33 +49,27 @@ const AccountTile: React.FC<{
   };
 
   return (
-    <li
-      className="flex flex-col rounded-2xl border p-4"
-      style={{ borderColor: linked ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.1)', background: linked ? 'rgba(255,255,255,0.05)' : 'transparent' }}
-    >
-      <div className="flex items-center gap-3">
-        <span
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border-2"
-          style={linked ? { borderColor: INK, background: PINK, color: '#fff', boxShadow: `3px 3px 0 0 ${INK}` } : { borderColor: 'rgba(255,255,255,0.15)', color: 'var(--brk-text-smoke, #aaa)' }}
-        >
-          <Icon size={19} />
+    <li className={`relative flex flex-col border p-5 transition-colors duration-300 ${linked ? 'border-lux-line bg-lux-oxblood' : 'border-lux-line-soft'}`}>
+      <div className="flex items-center gap-3.5">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border ${linked ? 'border-lux-champagne text-lux-champagne' : 'border-lux-line-soft text-lux-taupe'}`}>
+          <Icon size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="font-display text-[15px] font-extrabold leading-tight">{platform.label}</div>
-          <div className={`truncate text-[13px] ${linked ? 'text-brk-text-cream' : 'text-brk-text-smoke'}`}>{linked ? handle : 'Not linked'}</div>
+          <div className="font-lux-label text-[12px] text-lux-ivory">{platform.label}</div>
+          <div className={`mt-0.5 truncate ${linked ? 'font-lux-display text-[15px] italic text-lux-champagne' : 'text-[13px] text-lux-taupe'}`}>{linked ? handle : 'Not linked'}</div>
         </div>
         {linked && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.08] px-2 py-1 text-[11px] font-bold text-brk-text-smoke">
-            <Check size={12} strokeWidth={3} style={{ color: PINK }} /> Linked
+          <span className="inline-flex shrink-0 items-center gap-1 font-lux-label text-[11px] text-lux-champagne">
+            <Check size={12} strokeWidth={1.5} /> Linked
           </span>
         )}
       </div>
 
       {/* Actions */}
-      <div className="mt-4 flex flex-1 flex-col justify-end">
+      <div className="mt-5 flex flex-1 flex-col justify-end">
         {mode === 'connecting' ? (
           <form
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               if (!canLink) return;
@@ -93,30 +85,23 @@ const AccountTile: React.FC<{
               autoCapitalize="off"
               spellCheck={false}
               onChange={(e) => setDraft(e.target.value)}
-              className="!h-11 !rounded-xl !text-[14px]"
+              className="!h-10 !text-[14px]"
             />
             <Checkbox id={`consent-${platform.id}`} checked={consent} onChange={setConsent}>
               <span className="text-[12px]">Brekup may view this public profile only to verify me. Nothing is posted.</span>
             </Checkbox>
             <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={!canLink}
-                className={`${smallBtn} brk-neo-btn flex-1 border-2 font-black disabled:cursor-not-allowed disabled:opacity-40`}
-                style={{ borderColor: INK, background: CREAM, color: INK }}
-              >
-                <Link2 size={14} /> Link it
+              <button type="submit" disabled={!canLink} className={`${solidBtn} flex-1`}>
+                <Link2 size={14} strokeWidth={1.5} /> Link it
               </button>
-              <button type="button" onClick={reset} className={`${smallBtn} border border-white/15 hover:bg-white/10`} aria-label="Cancel">
-                <Close size={14} />
+              <button type="button" onClick={reset} className={outlineBtn} aria-label="Cancel">
+                <Close size={14} strokeWidth={1.5} />
               </button>
             </div>
           </form>
         ) : mode === 'confirming' ? (
-          <div className="flex flex-col gap-2.5" role="alert">
-            <p className="text-[12px] leading-snug text-brk-text-smoke">
-              Detach {platform.label}? Reviewers won’t see it any more. Your membership stays put.
-            </p>
+          <div className="flex flex-col gap-3" role="alert">
+            <p className="text-[12px] leading-relaxed text-lux-taupe">Detach {platform.label}? Reviewers won’t see it any more. Your membership stays put.</p>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -124,35 +109,28 @@ const AccountTile: React.FC<{
                   onDetach();
                   reset();
                 }}
-                className={`${smallBtn} flex-1 text-white hover:opacity-90`}
-                style={{ background: PINK }}
+                className={`${solidBtn} flex-1`}
               >
-                <Unlink size={14} /> Detach
+                <Unlink size={14} strokeWidth={1.5} /> Detach
               </button>
-              <button type="button" onClick={reset} className={`${smallBtn} flex-1 border border-white/15 hover:bg-white/10`}>
+              <button type="button" onClick={reset} className={`${outlineBtn} flex-1`}>
                 Keep it
               </button>
             </div>
           </div>
         ) : linked ? (
-          <button type="button" onClick={() => setMode('confirming')} className={`${smallBtn} border border-white/15 hover:bg-white/10`}>
-            <Unlink size={14} /> Detach
+          <button type="button" onClick={() => setMode('confirming')} className={outlineBtn}>
+            <Unlink size={14} strokeWidth={1.5} /> Detach
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={() => setMode('connecting')}
-            className={`${smallBtn} brk-neo-btn border-2 font-black`}
-            style={{ borderColor: INK, background: CREAM, color: INK }}
-          >
-            <Link2 size={14} /> Connect
+          <button type="button" onClick={() => setMode('connecting')} className={outlineBtn}>
+            <Link2 size={14} strokeWidth={1.5} /> Connect
           </button>
         )}
       </div>
     </li>
   );
 };
-
 export const LinkedAccounts: React.FC<{ value: LinkedProfiles; onChange: (next: LinkedProfiles) => void }> = ({ value, onChange }) => (
   <ul className="grid gap-3 sm:grid-cols-3">
     {PLATFORMS.map((p) => (

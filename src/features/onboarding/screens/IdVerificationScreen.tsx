@@ -1,7 +1,7 @@
 /** Scoring engine → "Suspected minor" → ID verification required */
 import React from 'react';
 import { CheckCircle2, IdCard, Upload } from 'lucide-react';
-import { BottomActions, Button, Card, ScreenTitle, StatusIcon, StepHeader } from '../components/ui';
+import { BottomActions, Button, Card, ScreenTitle, StatusIcon, StepHeader } from '../components/lux';
 
 export interface IdVerificationScreenProps {
   frontFileName: string | null;
@@ -20,16 +20,16 @@ const UploadSlot: React.FC<{ id: string; label: string; fileName: string | null;
 }) => (
   <label
     htmlFor={id}
-    className={`flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed p-4 transition hover:bg-brk-bg-vinyl ${
-      fileName ? 'border-brk-lime-600' : 'border-brk-neutral-600'
+    className={`flex cursor-pointer items-center gap-4 border p-4 transition-colors duration-300 hover:border-lux-champagne ${
+      fileName ? 'border-lux-champagne' : 'border-dashed border-lux-line'
     }`}
   >
-    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brk-bg-vinyl">
-      {fileName ? <CheckCircle2 size={20} className="text-brk-lime-300" /> : <Upload size={20} className="text-brk-text-smoke" />}
+    <span className="grid h-11 w-11 shrink-0 place-items-center border border-lux-line-soft">
+      {fileName ? <CheckCircle2 size={20} strokeWidth={1.25} className="text-lux-champagne" /> : <Upload size={20} strokeWidth={1.25} className="text-lux-taupe" />}
     </span>
     <span className="flex min-w-0 flex-col">
-      <span className="font-display text-sm font-bold">{label}</span>
-      <span className="truncate text-sm text-brk-text-ash">{fileName ?? 'Photo or scan, JPG/PNG/PDF'}</span>
+      <span className="font-lux-label text-[13px] text-lux-ivory">{label}</span>
+      <span className="truncate text-sm text-lux-taupe">{fileName ?? 'Photo or scan, JPG/PNG/PDF'}</span>
     </span>
     <input
       id={id}
@@ -52,8 +52,8 @@ export const IdVerificationScreen: React.FC<IdVerificationScreenProps> = ({
 }) => (
   <>
     <StepHeader />
-    <StatusIcon tone="amber">
-      <IdCard size={34} />
+    <StatusIcon>
+      <IdCard size={30} strokeWidth={1.25} />
     </StatusIcon>
     <ScreenTitle
       eyebrow="One more check"
@@ -67,7 +67,7 @@ export const IdVerificationScreen: React.FC<IdVerificationScreenProps> = ({
     </Card>
 
     <BottomActions>
-      <p className="text-center text-xs text-brk-text-ash">Accepted: Aadhaar, passport, driving licence, voter ID.</p>
+      <p className="text-center text-xs text-lux-taupe">Accepted: Aadhaar, passport, driving licence, voter ID.</p>
       <Button onClick={onSubmit} loading={submitting} disabled={!frontFileName || !backFileName}>
         Submit ID
       </Button>

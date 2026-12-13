@@ -5,37 +5,32 @@
  *  - No social handles are ever exchanged (D6), and notes pass the safety filter first (5.3).
  *  - A protected screen: no screenshots in the native apps, a watermark with your anonymous ID on web (5.5).
  *  - Only anonymous handles are ever shown (6.3).
- * Same look as the Vault: dark glass panels, cream neobrutal cards, pointer-following glow behind.
+ *
+ * Messenger layout: your people on the left (search, filters, grouped by letter), the selected
+ * person's thread on the right (how it started, the notes and memes, a memory jot, the composer).
+ * On phones the list shows first; picking someone opens their thread with a back button.
+ * Luxury theme, same family as Profile and the Vault.
  */
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownAZ,
-  ChevronDown,
-  ChevronUp,
+  ArrowLeft,
   Flag,
   Image as ImageIcon,
   Lock,
-  Mail,
   PenLine,
   Search,
   Send,
   Sparkles,
-  StickyNote,
   UserMinus,
   X,
 } from 'lucide-react';
 import type { AppPage } from '../shell/TopNav';
-import { NEO_CSS, POP } from '../call/neo';
 import { FluidGlow } from '../call/FluidGlow';
-import { Popup } from '../call/Popup';
-import { Button } from '../onboarding/components/ui';
+import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 import { readVault } from '../vault/vaultStore';
 
-const PINK = 'var(--brk-cherry-500)';
-const COBALT = 'var(--brk-cobalt-400)';
-const INK = 'var(--brk-bg-ink)';
-const CREAM = '#FFF6E8';
-const BOING = 'cubic-bezier(0.34,1.56,0.64,1)';
+const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
 /** Notes are short on purpose: a postcard, not a chat. TODO(product): confirm the limit. */
 const NOTE_MAX = 140;
@@ -127,8 +122,6 @@ const isQuiet = (f: Friend) => Date.now() - lastAt(f) > QUIET_AFTER * DAY;
 const initials = (handle: string) => handle.split(' ').map((w) => w[0]).slice(0, 2).join('');
 /** Rolodex tab letter, from the handle. */
 const letterOf = (handle: string) => handle[0].toUpperCase();
-/** Stable pink/cobalt per person. */
-const popFor = (id: string) => POP[[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % POP.length];
 
 /**
  * Catches handles, links, emails and phone numbers. Brekup never lets contact details change hands (D6).
@@ -139,39 +132,30 @@ const leaksContact = (s: string) =>
 
 /** Tiled, faint "your ID" watermark over protected media (PRD 5.5, web deterrent). */
 const watermark = (() => {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='90'><text x='0' y='55' transform='rotate(-18 90 45)' font-family='monospace' font-size='11' font-weight='700' fill='white' fill-opacity='0.28'>${VIEWER_ID}</text></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='90'><text x='0' y='55' transform='rotate(-18 90 45)' font-family='monospace' font-size='11' font-weight='700' fill='white' fill-opacity='0.22'>${VIEWER_ID}</text></svg>`;
   return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
 })();
 const Watermark: React.FC = () => (
   <span aria-hidden="true" className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: watermark }} />
 );
 
-/** Dark glass panel, same as the Vault's. */
-const Panel: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = '', children }) => (
-  <section
-    className={`rounded-[28px] border border-white/10 ${className}`}
-    style={{ background: 'linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02) 45%, color-mix(in oklab, var(--brk-cobalt-500) 8%, transparent))' }}
-  >
-    {children}
-  </section>
-);
-
-/** Round initials badge, ink outline. */
+/** Initials in a thin champagne ring. */
 const Avatar: React.FC<{ friend: Friend; size?: number }> = ({ friend, size = 44 }) => (
   <span
-    className="grid shrink-0 place-items-center rounded-full border-[3px] font-display font-black text-white"
-    style={{ width: size, height: size, fontSize: size * 0.34, borderColor: INK, background: popFor(friend.id) }}
+    className="grid shrink-0 place-items-center rounded-full border border-lux-champagne bg-lux-oxblood font-lux-display italic text-lux-champagne"
+    style={{ width: size, height: size, fontSize: size * 0.38 }}
     aria-hidden="true"
   >
     {initials(friend.handle)}
   </span>
 );
 
-/** Little ink-outlined sticker. */
-const Sticker: React.FC<{ bg: string; tilt?: number; children: React.ReactNode }> = ({ bg, tilt = 2, children }) => (
+/** Small spaced-capital tag. */
+const Tag: React.FC<{ tone: 'garnet' | 'quiet'; children: React.ReactNode }> = ({ tone, children }) => (
   <span
-    className="inline-flex shrink-0 items-center gap-1 rounded-md border-2 px-1.5 py-0.5 text-[10px] font-black uppercase text-white"
-    style={{ borderColor: INK, background: bg, transform: `rotate(${tilt}deg)` }}
+    className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 font-lux-label text-[11px] ${
+      tone === 'garnet' ? 'bg-lux-garnet text-lux-ivory' : 'border border-lux-line text-lux-taupe'
+    }`}
   >
     {children}
   </span>
@@ -185,6 +169,9 @@ const lastLine = (f: Friend) => {
   return d.kind === 'meme' ? `${who} sent a meme: “${d.text}”` : `${who}: “${d.text}”`;
 };
 
+/** Short time for the list: "4h", "2d", "now". */
+const short = (t: number) => ago(t).replace(' ago', '').replace('just now', 'now').replace('yesterday', '1d');
+
 export interface RolodexPageProps {
   onNavigate?: (page: AppPage) => void;
 }
@@ -193,9 +180,11 @@ export const RolodexPage: React.FC<RolodexPageProps> = ({ onNavigate }) => {
   const [friends, setFriends] = useState<Friend[]>(DEMO);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
-
   const sorted = useMemo(() => [...friends].sort((a, b) => a.handle.localeCompare(b.handle)), [friends]);
+  // Desktop starts on the first person; phones start on the list (`threadOpen` false).
+  const [selectedId, setSelectedId] = useState<string | null>(() => sorted[0]?.id ?? null);
+  const [threadOpen, setThreadOpen] = useState(false);
+
   const unreadTotal = friends.reduce((s, f) => s + f.unread, 0);
 
   const shown = useMemo(() => {
@@ -207,412 +196,219 @@ export const RolodexPage: React.FC<RolodexPageProps> = ({ onNavigate }) => {
     );
   }, [sorted, filter, query]);
 
-  const open = friends.find((f) => f.id === openId) ?? null;
+  const selected = friends.find((f) => f.id === selectedId) ?? null;
 
-  const openCard = (id: string) => {
-    setOpenId(id);
+  const select = (id: string) => {
+    setSelectedId(id);
+    setThreadOpen(true);
     // TODO(backend): POST /rolodex/:id/read
     setFriends((all) => all.map((f) => (f.id === id ? { ...f, unread: 0 } : f)));
   };
   const update = (id: string, change: (f: Friend) => Friend) => setFriends((all) => all.map((f) => (f.id === id ? change(f) : f)));
   // TODO(backend): DELETE /rolodex/:id. Quiet removal: the other person is not told.
   const remove = (id: string) => {
+    const rest = sorted.filter((f) => f.id !== id);
     setFriends((all) => all.filter((f) => f.id !== id));
-    setOpenId(null);
+    setSelectedId(rest[0]?.id ?? null);
+    setThreadOpen(false);
   };
 
-  const enter = (i: number) => ({ animation: `brkRolIn 600ms cubic-bezier(0.22,1,0.36,1) ${i * 70}ms both` });
+  const filters: [Filter, string, number | null][] = [
+    ['all', 'Everyone', friends.length],
+    ['unread', 'New mail', unreadTotal],
+    ['quiet', 'Quiet', null],
+  ];
 
   return (
     <div className="flex flex-col gap-6">
       <style>{`
-        ${NEO_CSS}
-        @keyframes brkRolIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
-        @keyframes brkCardIn { from { opacity: 0; transform: translateY(26px) rotate(var(--tilt)) scale(0.94) } to { opacity: 1; transform: none } }
-        @keyframes brkDropIn { from { opacity: 0; transform: translateY(12px) scale(0.9) rotate(var(--tilt)) } to { opacity: 1; transform: rotate(var(--tilt)) } }
-        @keyframes brkPing { 0%, 100% { transform: scale(1) rotate(-6deg) } 50% { transform: scale(1.12) rotate(4deg) } }
-        .brk-card-in { animation: brkCardIn 650ms ${BOING} both }
-        .brk-drop { animation: brkDropIn 420ms ${BOING} both }
-        .brk-ping { animation: brkPing 1.6s ease-in-out infinite }
-        .brk-wheel-card { transition: transform 520ms ${BOING}, opacity 300ms ease, filter 300ms ease }
-        @media (prefers-reduced-motion: reduce) { .brk-rolodex *, .brk-rolodex-popup * { animation: none !important; transition: none !important } }
+        @keyframes luxRolIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+        @keyframes luxDropIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+        .lux-drop { animation: luxDropIn 450ms ${EASE} both }
+        .lux-thread-in { animation: luxRolIn 500ms ${EASE} both }
+        @media (prefers-reduced-motion: reduce) { .lux-rolodex * { animation: none !important; transition: none !important } }
       `}</style>
 
-      <FluidGlow color={PINK} />
+      <FluidGlow color="var(--lux-garnet)" lux />
 
-      <div className="brk-rolodex relative flex flex-col gap-6">
-        {/* ── Hero: intro + the spinning rolodex ─────────────────── */}
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-12">
-          <div style={enter(0)}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs text-brk-text-smoke">
-              <Lock size={13} /> Protected screen · no screenshots
-            </span>
-            <h1 className="mt-4 font-display text-[2.4rem] font-extrabold leading-[1.02] tracking-tight sm:text-[3.1rem]">
-              The Rolodex.
-              <br />
-              <span style={{ color: PINK }}>Ghost-free friends.</span>
+      <div className="lux-rolodex relative flex flex-col gap-6">
+        {/* ── Title row ─────────────────────────────────────────── */}
+        <div className="flex flex-wrap items-end justify-between gap-4" style={{ animation: `luxRolIn 700ms ${EASE} both` }}>
+          <div>
+            <Eyebrow>
+              <Lock size={12} strokeWidth={1.5} /> Protected screen · no screenshots
+            </Eyebrow>
+            <h1 className="mt-4 font-lux-display text-[2.2rem] uppercase leading-[0.95] tracking-[-0.04em] sm:text-[2.8rem]">
+              The Rolodex. <Accent>Ghost-free friends.</Accent>
             </h1>
-            <p className="mt-4 max-w-md text-[15px] leading-relaxed text-brk-text-smoke">
-              Everyone here tapped <b className="text-brk-text-cream">Keep in touch</b> right back. No DMs, no handles, no “wyd”. Just tiny notes and
-              well-aimed memes.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={18} />} arrow={false} className="!w-auto">
-                Meet someone new
-              </Button>
-              <Button variant="secondary" onClick={() => onNavigate?.('vault')} icon={<ImageIcon size={18} />} arrow={false} className="!w-auto">
-                Meme Vault
-              </Button>
-            </div>
           </div>
-
-          <div style={enter(1)}>
-            <Wheel friends={sorted} unreadTotal={unreadTotal} onOpen={openCard} />
+          <div className="hidden sm:block">
+            <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={16} strokeWidth={1.5} />} arrow={false} className="!h-11 !w-auto">
+              Meet someone new
+            </Button>
           </div>
         </div>
 
-        {/* ── Toolbar: search, filters ───────────────────────────── */}
-        <div style={enter(2)}>
-          <Panel className="p-3">
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3.5 text-sm focus-within:border-white/30">
-                <Search size={15} className="shrink-0 text-brk-text-smoke" />
+        {/* ── Messenger ─────────────────────────────────────────── */}
+        <div
+          className="grid h-[calc(100dvh-19rem)] min-h-[480px] overflow-hidden border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_82%,transparent)] shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] backdrop-blur-md lg:grid-cols-[340px_minmax(0,1fr)]"
+          style={{ animation: `luxRolIn 800ms ${EASE} 100ms both` }}
+        >
+          {/* People */}
+          <aside className={`${threadOpen ? 'hidden' : 'flex'} min-h-0 flex-col border-lux-line-soft lg:flex lg:border-r`} aria-label="Your Rolodex">
+            <div className="shrink-0 px-5 pt-4">
+              <label className="flex h-11 items-center gap-3 border-b border-lux-line text-[14px] focus-within:border-lux-champagne">
+                <Search size={15} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search people, debates, your jots"
+                  placeholder="Search people, debates, jots"
                   aria-label="Search your Rolodex"
-                  className="min-w-0 flex-1 bg-transparent placeholder:text-brk-text-smoke focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-lux-ivory caret-lux-champagne placeholder:text-lux-taupe placeholder:opacity-70 focus:outline-none"
                 />
                 {query && (
-                  <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-brk-text-smoke hover:text-brk-text-cream">
-                    <X size={14} />
+                  <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-lux-taupe hover:text-lux-champagne">
+                    <X size={14} strokeWidth={1.5} />
                   </button>
                 )}
               </label>
-              <div role="group" aria-label="Filter" className="flex gap-1 rounded-full border border-white/10 bg-black/20 p-1">
-                {(
-                  [
-                    ['all', `Everyone · ${friends.length}`],
-                    ['unread', `New mail · ${unreadTotal}`],
-                    ['quiet', 'Gone quiet'],
-                  ] as [Filter, string][]
-                ).map(([key, label]) => (
+              <div role="group" aria-label="Filter" className="mt-2 grid grid-cols-3">
+                {filters.map(([key, label, n]) => (
                   <button
                     key={key}
                     type="button"
                     aria-pressed={filter === key}
                     onClick={() => setFilter(key)}
-                    className={`h-8 flex-1 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors sm:flex-none ${
-                      filter === key ? 'text-white' : 'text-brk-text-smoke hover:text-brk-text-cream'
+                    className={`relative flex h-10 items-center justify-center gap-1.5 font-lux-label text-[11px] transition-colors duration-300 ${
+                      filter === key ? 'text-lux-champagne' : 'text-lux-taupe hover:text-lux-ivory'
                     }`}
-                    style={filter === key ? { background: PINK } : undefined}
                   >
                     {label}
+                    {n !== null && n > 0 && <span className="font-lux-display text-[13px] normal-case italic tracking-normal">{n}</span>}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-2 bottom-0 h-px bg-lux-champagne transition-transform duration-500 ${filter === key ? 'scale-x-100' : 'scale-x-0'}`}
+                    />
                   </button>
                 ))}
               </div>
             </div>
-          </Panel>
-        </div>
 
-        {/* ── The cards, under their letter tabs ─────────────────── */}
-        {shown.length === 0 ? (
-          <Panel className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="grid h-16 w-16 -rotate-6 place-items-center rounded-2xl border-[3px]" style={{ borderColor: INK, background: CREAM, color: INK, boxShadow: `6px 6px 0 0 ${PINK}` }}>
-              <ArrowDownAZ size={28} strokeWidth={2.5} />
-            </span>
-            <p className="mt-5 font-display text-xl font-extrabold">
-              {friends.length === 0 ? 'Your Rolodex is a blank slate.' : filter === 'unread' && !query ? 'Inbox zero. Look at you.' : 'Nobody fits that.'}
+            <ul className="min-h-0 flex-1 overflow-y-auto border-t border-lux-line-soft py-2 [scrollbar-width:thin] [scrollbar-color:var(--lux-line)_transparent]">
+              {shown.length === 0 && (
+                <li className="flex flex-col items-center px-6 py-12 text-center">
+                  <span className="relative grid h-14 w-14 place-items-center">
+                    <span className="absolute h-10 w-10 rotate-45 border border-lux-champagne" />
+                    <ArrowDownAZ size={18} strokeWidth={1.25} className="relative text-lux-champagne" />
+                  </span>
+                  <p className="mt-5 font-lux-display text-[1.25rem] italic text-lux-ivory">
+                    {friends.length === 0 ? 'A blank slate.' : filter === 'unread' && !query ? 'Inbox zero.' : 'Nobody fits that.'}
+                  </p>
+                  <p className="mt-1.5 text-[12px] text-lux-taupe">
+                    {friends.length === 0
+                      ? 'When a call ends and you both tap Keep in touch, they land here.'
+                      : filter === 'unread' && !query
+                        ? 'No unread notes or memes. Maybe send one first?'
+                        : 'Try another search or filter.'}
+                  </p>
+                </li>
+              )}
+              {shown.map((f, i) => {
+                const letter = letterOf(f.handle);
+                const newLetter = i === 0 || letterOf(shown[i - 1].handle) !== letter;
+                const active = f.id === selectedId;
+                return (
+                  <React.Fragment key={f.id}>
+                    {newLetter && (
+                      <li aria-hidden="true" className="flex items-center gap-3 px-5 pb-1.5 pt-3">
+                        <span className="font-lux-display text-[14px] italic text-lux-champagne">{letter}</span>
+                        <span className="h-px flex-1 bg-lux-line-soft" />
+                      </li>
+                    )}
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => select(f.id)}
+                        aria-current={active ? 'true' : undefined}
+                        aria-label={`${f.handle}${f.unread ? `, ${f.unread} unread` : ''}`}
+                        className={`relative flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors duration-300 focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-lux-champagne ${
+                          active ? 'bg-lux-oxblood' : 'hover:bg-lux-surface'
+                        }`}
+                      >
+                        {active && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-px bg-lux-champagne" />}
+                        <Avatar friend={f} size={46} />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-baseline gap-2">
+                            <span className={`min-w-0 flex-1 truncate font-lux-display text-[17px] italic leading-tight text-lux-ivory`}>
+                              {f.handle}
+                            </span>
+                            <span className="shrink-0 font-lux-label text-[11px] text-lux-taupe">{short(lastAt(f))}</span>
+                          </span>
+                          <span className="mt-1 flex items-center gap-2">
+                            <span className={`min-w-0 flex-1 truncate text-[12.5px] ${f.unread ? 'text-lux-ivory' : 'text-lux-taupe'}`}>{lastLine(f)}</span>
+                            {f.unread > 0 ? (
+                              <span className="grid h-[18px] min-w-[18px] shrink-0 place-items-center bg-lux-garnet px-1 font-lux-label text-[11px] tracking-normal text-lux-ivory">
+                                {f.unread}
+                              </span>
+                            ) : isQuiet(f) ? (
+                              <Tag tone="quiet">Quiet</Tag>
+                            ) : null}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  </React.Fragment>
+                );
+              })}
+            </ul>
+
+            <p className="flex shrink-0 items-center gap-1.5 border-t border-lux-line-soft px-5 py-3 font-lux-label text-[11px] text-lux-taupe">
+              <Lock size={11} strokeWidth={1.5} className="text-lux-champagne" /> Handles only · notes pass a safety check
             </p>
-            <p className="mt-1.5 max-w-sm text-sm text-brk-text-smoke">
-              {friends.length === 0
-                ? 'When a call ends and you both tap Keep in touch, they land here. Go find your people.'
-                : filter === 'unread' && !query
-                  ? 'No unread notes or memes. Maybe send one first?'
-                  : 'Try another search or filter.'}
-            </p>
-            {friends.length === 0 && (
-              <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={18} />} arrow={false} className="mt-6 !w-auto">
-                Find a table
-              </Button>
-            )}
-          </Panel>
-        ) : (
-          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((f, i) => (
-              <FriendTile
-                key={f.id}
-                friend={f}
-                index={i}
-                // The first card of each letter wears its index tab.
-                tab={i === 0 || letterOf(shown[i - 1].handle) !== letterOf(f.handle) ? letterOf(f.handle) : undefined}
-                onOpen={() => openCard(f.id)}
-              />
-            ))}
-          </div>
-        )}
+          </aside>
 
-        {/* ── Fine print ─────────────────────────────────────────── */}
-        <div style={enter(4)} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-5 text-[12px] text-brk-text-smoke">
-          <span className="flex items-center gap-1.5">
-            <Lock size={13} /> Handles only. Nobody here knows your name, and that’s the point.
-          </span>
-          <span>Notes and memes pass a safety check before they land. Swapping socials, numbers or links gets bounced.</span>
-        </div>
-      </div>
-
-      <FriendDialog friend={open} onClose={() => setOpenId(null)} onUpdate={update} onRemove={remove} />
-    </div>
-  );
-};
-
-/* ───────────────────────────── The wheel ───────────────────────────── */
-
-/** A real rolodex: cards fanned round a spindle. Flip with the arrows, the wheel or the arrow keys. */
-const Wheel: React.FC<{ friends: Friend[]; unreadTotal: number; onOpen: (id: string) => void }> = ({ friends, unreadTotal, onOpen }) => {
-  const [at, setAt] = useState(0);
-  const last = useRef(0);
-  const n = friends.length;
-  const flip = (dir: number) => n && setAt((i) => (i + dir + n) % n);
-
-  useEffect(() => {
-    if (at >= n) setAt(0);
-  }, [n, at]);
-
-  if (n === 0) return null;
-  const current = friends[Math.min(at, n - 1)];
-
-  return (
-    <div className="relative mx-auto w-full max-w-[440px]">
-      <div
-        className="relative h-[300px] outline-none [perspective:900px]"
-        tabIndex={0}
-        role="group"
-        aria-roledescription="rolodex"
-        aria-label={`Card ${at + 1} of ${n}: ${current.handle}. Use up and down arrows to flip.`}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') (e.preventDefault(), flip(1));
-          if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') (e.preventDefault(), flip(-1));
-          if (e.key === 'Enter') onOpen(current.id);
-        }}
-        onWheel={(e) => {
-          // One flip per gesture, not one per wheel tick.
-          if (Date.now() - last.current < 260 || Math.abs(e.deltaY) < 8) return;
-          last.current = Date.now();
-          flip(e.deltaY > 0 ? 1 : -1);
-        }}
-      >
-        {friends.map((f, i) => {
-          // Shortest way round the wheel.
-          let d = i - at;
-          if (d > n / 2) d -= n;
-          if (d < -n / 2) d += n;
-          // Upcoming cards stack up behind; flipped ones fold forward over the spindle.
-          const hidden = d > 3 || d < -1;
-          return (
-            <div
-              key={f.id}
-              className="brk-wheel-card absolute inset-x-4 top-6 origin-bottom"
-              aria-hidden={d !== 0}
-              style={{
-                zIndex: 10 - Math.abs(d),
-                opacity: hidden || d < 0 ? 0 : 1,
-                filter: d > 0 ? `brightness(${1 - d * 0.16})` : 'none',
-                transform: d < 0 ? 'translateY(40px) rotateX(-75deg) scale(0.8)' : `translateY(${d * -18}px) scale(${1 - d * 0.05})`,
-                pointerEvents: d === 0 ? 'auto' : 'none',
-              }}
-            >
-              <WheelCard friend={f} slot={i % 4} onOpen={() => onOpen(f.id)} live={d === 0} />
-            </div>
-          );
-        })}
-
-        {/* Spindle */}
-        <div aria-hidden="true" className="absolute inset-x-0 bottom-3 z-20 flex items-center">
-          <span className="h-7 w-7 rounded-full border-[3px]" style={{ borderColor: INK, background: COBALT }} />
-          <span className="h-3 flex-1 border-y-[3px]" style={{ borderColor: INK, background: CREAM }} />
-          <span className="h-7 w-7 rounded-full border-[3px]" style={{ borderColor: INK, background: PINK }} />
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-brk-text-smoke">
-          {String(at + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
-          {unreadTotal > 0 && <span style={{ color: PINK }}> · {unreadTotal} unread</span>}
-        </span>
-        <div className="flex gap-2">
-          {[
-            [-1, ChevronUp, 'Previous card'],
-            [1, ChevronDown, 'Next card'],
-          ].map(([dir, Icon, label]) => {
-            const I = Icon as typeof ChevronUp;
-            return (
-              <button
-                key={label as string}
-                type="button"
-                onClick={() => flip(dir as number)}
-                aria-label={label as string}
-                className="brk-neo-btn grid h-10 w-10 place-items-center rounded-full border-[3px]"
-                style={{ borderColor: INK, background: CREAM, color: INK }}
-              >
-                <I size={18} strokeWidth={3} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/** The index card on the wheel: tab letter, who, how you met, the latest drop. */
-const WheelCard: React.FC<{ friend: Friend; slot: number; live: boolean; onOpen: () => void }> = ({ friend, slot, live, onOpen }) => (
-  <div className="relative pt-5">
-    {/* Index tab */}
-    <span
-      className="absolute top-0 grid h-7 w-14 place-items-center rounded-t-lg border-[3px] border-b-0 font-display text-sm font-black"
-      // Tabs step across the top so the ones behind peek out, like a real rolodex.
-      style={{ left: 20 + slot * 64, borderColor: INK, background: popFor(friend.id), color: 'white' }}
-    >
-      {letterOf(friend.handle)}
-    </span>
-    <button
-      type="button"
-      onClick={onOpen}
-      tabIndex={live ? 0 : -1}
-      className="block h-[200px] w-full overflow-hidden rounded-2xl border-[3px] p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brk-cobalt-400"
-      style={{
-        borderColor: INK,
-        color: INK,
-        // Ruled index-card lines.
-        background: `repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in oklab, var(--brk-cobalt-400) 22%, transparent) 27px 28px), ${CREAM}`,
-        boxShadow: live ? `8px 8px 0 0 ${popFor(friend.id)}` : 'none',
-      }}
-    >
-      <div className="flex items-center gap-3">
-        <Avatar friend={friend} size={44} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-lg font-black leading-tight">{friend.handle}</div>
-          <div className="truncate text-[11px] font-extrabold uppercase tracking-wide opacity-60">
-            {friend.vibe} · met {ago(friend.metAt)}
-          </div>
-        </div>
-        {friend.unread > 0 && (
-          <span className="brk-ping">
-            <Sticker bg={PINK} tilt={0}>
-              <Mail size={11} strokeWidth={3} /> {friend.unread} new
-            </Sticker>
-          </span>
-        )}
-      </div>
-      <p className="mt-3 line-clamp-1 text-[12px] font-bold opacity-70">Argued: {friend.debate}</p>
-      <p className="mt-1 line-clamp-2 font-display text-[15px] font-bold leading-[28px]">{lastLine(friend)}</p>
-    </button>
-  </div>
-);
-
-/* ───────────────────────────── Grid tile ───────────────────────────── */
-
-const FriendTile: React.FC<{ friend: Friend; index: number; tab?: string; onOpen: () => void }> = ({ friend: f, index, tab, onOpen }) => {
-  const quiet = isQuiet(f);
-  const memes = f.drops.filter((d) => d.kind === 'meme').length;
-  const notes = f.drops.length - memes;
-  return (
-    <div className="brk-card-in relative flex flex-col pb-2 pr-2 pt-7" style={{ ['--tilt' as string]: `${index % 2 ? 3 : -3}deg`, animationDelay: `${Math.min(index, 8) * 60}ms` }}>
-      <article className="brk-neo relative flex-1 rounded-2xl border-[3px]" style={{ borderColor: INK, background: CREAM, color: INK, ['--pop' as string]: popFor(f.id) } as React.CSSProperties}>
-        {tab && (
-          <span
-            aria-hidden="true"
-            className="absolute -top-[31px] left-4 grid h-7 min-w-[3rem] place-items-center rounded-t-lg border-[3px] border-b-0 px-2 font-display text-sm font-black text-white"
-            style={{ borderColor: INK, background: popFor(f.id) }}
-          >
-            {tab}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`Open ${f.handle}${f.unread ? `, ${f.unread} unread` : ''}`}
-          className="flex h-full w-full flex-col p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brk-cobalt-400"
-        >
-          <header className="flex items-start gap-3">
-            <Avatar friend={f} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-display text-[17px] font-black leading-tight">{f.handle}</div>
-              <div className="truncate text-[11px] font-extrabold uppercase tracking-wide opacity-55">
-                {f.vibe} · {f.mood}
+          {/* Thread */}
+          <section className={`${threadOpen ? 'flex' : 'hidden'} min-h-0 flex-col lg:flex`} aria-label={selected ? `Thread with ${selected.handle}` : 'Thread'}>
+            {selected ? (
+              <Thread key={selected.id} friend={selected} onBack={() => setThreadOpen(false)} onUpdate={update} onRemove={remove} />
+            ) : (
+              <div className="grid flex-1 place-items-center px-6 text-center">
+                <div>
+                  <p className="font-lux-display text-[1.5rem] italic text-lux-ivory">Pick someone on the left.</p>
+                  <p className="mt-2 text-[13px] text-lux-taupe">Their notes, memes and how it started show up here.</p>
+                </div>
               </div>
-            </div>
-            {f.unread > 0 ? (
-              <Sticker bg={PINK}>{f.unread} new</Sticker>
-            ) : quiet ? (
-              <Sticker bg="var(--brk-cobalt-500)" tilt={-3}>
-                Gone quiet
-              </Sticker>
-            ) : null}
-          </header>
-
-          <div className="mt-3 rounded-xl border-2 bg-white px-3 py-2" style={{ borderColor: INK }}>
-            <div className="text-[10px] font-black uppercase tracking-wider opacity-50">Met over</div>
-            <p className="line-clamp-2 text-[13px] font-bold leading-snug">{f.debate}</p>
-          </div>
-
-          <p className="mt-3 line-clamp-2 flex-1 text-[13px] font-semibold leading-snug opacity-75">{lastLine(f)}</p>
-
-          <footer className="mt-3 flex items-center gap-3 border-t-2 border-dashed pt-2.5 text-[11px] font-bold" style={{ borderColor: INK }}>
-            <span className="flex items-center gap-1">
-              <StickyNote size={12} strokeWidth={2.5} /> {notes}
-            </span>
-            <span className="flex items-center gap-1">
-              <ImageIcon size={12} strokeWidth={2.5} /> {memes}
-            </span>
-            <span className="ml-auto opacity-55">{f.drops.length ? `Last drop ${ago(lastAt(f))}` : `Met ${ago(f.metAt)}`}</span>
-          </footer>
-        </button>
-      </article>
+            )}
+          </section>
+        </div>
+      </div>
     </div>
   );
 };
 
-/* ───────────────────────────── The card, opened ───────────────────────────── */
+/* ───────────────────────────── The thread ───────────────────────────── */
 
-type Mode = 'note' | 'meme';
 type Danger = null | 'remove' | 'report' | 'reported';
 
-/** One person: how you met, the mailbox of notes and memes, your private jot, and the exits. */
-const FriendDialog: React.FC<{
-  friend: Friend | null;
-  onClose: () => void;
+/** One person: how you met, the notes and memes, your private jot, the composer, and the exits. */
+const Thread: React.FC<{
+  friend: Friend;
+  onBack: () => void;
   onUpdate: (id: string, change: (f: Friend) => Friend) => void;
   onRemove: (id: string) => void;
-}> = ({ friend, onClose, onUpdate, onRemove }) => {
-  const titleId = useId();
-  const [mode, setMode] = useState<Mode>('note');
+}> = ({ friend: f, onBack, onUpdate, onRemove }) => {
   const [draft, setDraft] = useState('');
+  const [tray, setTray] = useState(false); // meme picker open
   const [danger, setDanger] = useState<Danger>(null);
   const [editingMemo, setEditingMemo] = useState(false);
-  const mailRef = useRef<HTMLOListElement>(null);
-
-  // Keep the last person around while the popup animates closed.
-  const [shown, setShown] = useState(friend);
-  useEffect(() => {
-    if (friend) setShown(friend);
-  }, [friend]);
-
-  // Fresh state for each person opened.
-  useEffect(() => {
-    setMode('note');
-    setDraft('');
-    setDanger(null);
-    setEditingMemo(false);
-  }, [friend?.id]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const blocked = leaksContact(draft);
 
   // Newest drop in view.
   useEffect(() => {
-    const el = mailRef.current;
+    const el = bodyRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [shown?.drops.length, friend?.id]);
+  }, [f.drops.length, danger]);
 
   // Memes you can send: your Vault, or a starter pack if it's empty.
   const memes = useMemo(() => {
@@ -620,12 +416,7 @@ const FriendDialog: React.FC<{
       .filter((v) => v.media)
       .map((v) => ({ id: v.id, text: String(v.text ?? 'A meme'), media: v.media as string }));
     return vault.length ? vault.slice(0, 8) : FALLBACK_MEMES;
-  }, [friend?.id]);
-
-  if (!shown) return null;
-  const f = shown;
-  const blocked = leaksContact(draft);
-  const pop = popFor(f.id);
+  }, []);
 
   // TODO(backend): POST /rolodex/:id/drops. Runs the safety API first (PRD 5.3).
   const drop = (d: Omit<Drop, 'id' | 'at' | 'from'>) =>
@@ -638,257 +429,246 @@ const FriendDialog: React.FC<{
     setDraft('');
   };
 
+  const iconBtn =
+    'grid h-9 w-9 shrink-0 place-items-center border transition-colors duration-300 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne';
+
   return (
-    <Popup open={!!friend} onClose={onClose} labelledBy={titleId} width={640}>
-      <div className="brk-rolodex-popup">
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <Avatar friend={f} size={52} />
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="truncate font-display text-2xl font-extrabold leading-tight tracking-tight">
-              {f.handle}
-            </h2>
-            <p className="mt-0.5 text-[13px] text-brk-text-smoke">
-              {f.vibe} · {f.mood} · in your Rolodex since {ago(f.metAt)}
-            </p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/15 transition-colors hover:bg-white/10">
-            <X size={18} />
+    <div className="lux-thread-in flex min-h-0 flex-1 flex-col">
+      {/* Header */}
+      <header className="flex shrink-0 items-center gap-3.5 border-b border-lux-line-soft px-4 py-3.5 sm:px-6">
+        <button type="button" onClick={onBack} aria-label="Back to your Rolodex" className={`${iconBtn} border-lux-line-soft text-lux-taupe hover:text-lux-champagne lg:hidden`}>
+          <ArrowLeft size={16} strokeWidth={1.5} />
+        </button>
+        <Avatar friend={f} size={44} />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-lux-display text-[1.35rem] italic leading-tight text-lux-ivory">{f.handle}</h2>
+          <p className="mt-0.5 truncate font-lux-label text-[11px] text-lux-taupe">
+            {f.vibe} · {f.mood} · since {ago(f.metAt)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setDanger((d) => (d === 'remove' ? null : 'remove'))}
+          aria-label="Let them go"
+          title="Let them go"
+          aria-pressed={danger === 'remove'}
+          className={`${iconBtn} ${danger === 'remove' ? 'border-lux-champagne text-lux-champagne' : 'border-lux-line-soft text-lux-taupe hover:border-lux-champagne hover:text-lux-champagne'}`}
+        >
+          <UserMinus size={15} strokeWidth={1.5} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setDanger((d) => (d === 'report' ? null : 'report'))}
+          aria-label="Report"
+          title="Report"
+          aria-pressed={danger === 'report'}
+          className={`${iconBtn} ${danger === 'report' ? 'border-lux-garnet-light text-lux-garnet-light' : 'border-lux-line-soft text-lux-taupe hover:border-lux-garnet-light hover:text-lux-garnet-light'}`}
+        >
+          <Flag size={15} strokeWidth={1.5} />
+        </button>
+      </header>
+
+      {/* Memory jot: one slim line under the header */}
+      <div className="flex shrink-0 items-center gap-3 border-b border-lux-line-soft bg-[color-mix(in_srgb,var(--lux-oxblood)_45%,transparent)] px-4 py-2.5 sm:px-6">
+        <PenLine size={13} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
+        {editingMemo ? (
+          <input
+            autoFocus
+            defaultValue={f.memo}
+            maxLength={NOTE_MAX}
+            placeholder="So future you remembers who this is"
+            aria-label="Memory jot"
+            onBlur={(e) => {
+              // TODO(backend): PATCH /rolodex/:id { memo }. Private, never shown to them.
+              const memo = e.target.value.trim();
+              onUpdate(f.id, (p) => ({ ...p, memo }));
+              setEditingMemo(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') (e.preventDefault(), setEditingMemo(false));
+            }}
+            className="min-w-0 flex-1 border-0 border-b border-lux-line bg-transparent px-0 py-0.5 text-[13px] text-lux-ivory caret-lux-champagne focus:border-lux-champagne focus:outline-none"
+          />
+        ) : (
+          <p className="min-w-0 flex-1 truncate text-[13px]">
+            {f.memo ? (
+              <span className="font-lux-display italic text-lux-ivory">{f.memo}</span>
+            ) : (
+              <span className="text-lux-taupe">A private jot, only you see it.</span>
+            )}
+          </p>
+        )}
+        {!editingMemo && (
+          <button type="button" onClick={() => setEditingMemo(true)} className="shrink-0 font-lux-label text-[11px] text-lux-champagne hover:text-lux-champagne-soft">
+            {f.memo ? 'Edit jot' : 'Add jot'}
           </button>
-        </div>
+        )}
+      </div>
 
-        {/* How it started: a ticket stub */}
-        <div className="relative mt-5 flex overflow-hidden rounded-2xl border-[3px]" style={{ borderColor: INK, background: CREAM, color: INK, boxShadow: `6px 6px 0 0 ${COBALT}` }}>
-          <div className="min-w-0 flex-1 p-3.5">
-            <div className="text-[10px] font-black uppercase tracking-wider opacity-50">How it started</div>
-            <p className="mt-0.5 font-display text-[15px] font-black leading-snug">{f.debate}</p>
-            <p className="mt-1 text-[12px] font-bold opacity-60">{f.verdict}</p>
+      {/* Body: how it started, then the drops */}
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 [scrollbar-width:thin] [scrollbar-color:var(--lux-line)_transparent] sm:px-8">
+        <div className="mx-auto flex max-w-md border border-lux-champagne bg-lux-oxblood">
+          <div className="min-w-0 flex-1 p-4">
+            <div className="font-lux-label text-[11px] text-lux-champagne">How it started</div>
+            <p className="mt-1.5 font-lux-display text-[1.05rem] leading-snug text-lux-ivory">{f.debate}</p>
+            <p className="mt-1.5 font-lux-label text-[11px] text-lux-taupe">{f.verdict}</p>
           </div>
-          <div className="flex w-24 shrink-0 flex-col items-center justify-center border-l-[3px] border-dashed px-2 text-center" style={{ borderColor: INK }}>
-            <span className="font-display text-2xl font-black leading-none">180s</span>
-            <span className="mt-1 text-[9px] font-black uppercase tracking-wider opacity-55">then both said keep</span>
+          <div className="flex w-24 shrink-0 flex-col items-center justify-center border-l border-dashed border-lux-champagne px-2 text-center">
+            <span className="font-lux-display text-[1.7rem] italic leading-none text-lux-champagne">180s</span>
+            <span className="mt-1 font-lux-label text-[11px] leading-tight text-lux-taupe">then both said keep</span>
           </div>
         </div>
+        <p className="mt-3 text-center font-lux-label text-[11px] text-lux-taupe">Met {ago(f.metAt)} · notes and memes only</p>
 
-        {/* Mailbox */}
-        <div className="mt-6 flex items-center justify-between">
-          <p className="font-display text-base font-extrabold">The mailbox</p>
-          <span className="text-[11px] text-brk-text-smoke">Notes and memes only. That’s the whole deal.</span>
-        </div>
-        <ol ref={mailRef} className="mt-3 flex max-h-[34vh] flex-col gap-3 overflow-y-auto rounded-2xl border border-white/10 bg-black/25 p-3.5 [scrollbar-width:thin]">
-          {f.drops.length === 0 && (
-            <li className="py-6 text-center text-sm text-brk-text-smoke">Empty. Break the silence with a note or your best meme.</li>
-          )}
+        <ol className="mt-6 flex flex-col gap-4">
+          {f.drops.length === 0 && <li className="py-8 text-center text-sm italic text-lux-taupe">Empty. Break the silence with a note or your best meme.</li>}
           {f.drops.map((d, i) => {
             const mine = d.from === 'me';
-            const tilt = mine ? (i % 2 ? 1.5 : -1) : i % 2 ? -1.5 : 1;
             return (
-              <li key={d.id} className={`brk-drop flex flex-col ${mine ? 'items-end' : 'items-start'}`} style={{ ['--tilt' as string]: `${tilt}deg`, animationDelay: `${Math.min(i, 6) * 40}ms` }}>
-                <div
-                  className="max-w-[80%] rounded-xl border-[3px] p-2.5"
-                  style={{ borderColor: INK, background: mine ? CREAM : 'white', color: INK, boxShadow: `4px 4px 0 0 ${mine ? PINK : COBALT}` }}
-                >
+              <li key={d.id} className={`lux-drop flex flex-col ${mine ? 'items-end' : 'items-start'}`} style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}>
+                <div className={`max-w-[78%] border p-3 ${mine ? 'border-lux-line bg-lux-oxblood' : 'border-lux-line-soft bg-lux-surface'}`}>
                   {d.kind === 'meme' && d.media && (
-                    <div className="relative mb-2 overflow-hidden rounded-lg border-2" style={{ borderColor: INK }}>
-                      <img src={d.media} alt="" className="max-h-44 w-full object-cover" />
+                    <div className="relative mb-2.5 overflow-hidden">
+                      <img src={d.media} alt="" className="max-h-52 w-full object-cover" style={{ filter: 'saturate(0.75) contrast(1.05)' }} />
                       <Watermark />
                     </div>
                   )}
-                  <p className={`leading-snug ${d.kind === 'note' ? 'font-display text-[15px] font-bold' : 'text-[12px] font-bold opacity-70'}`}>{d.text}</p>
+                  <p className={`leading-snug ${d.kind === 'note' ? 'font-lux-display text-[16px] text-lux-ivory' : 'text-[12px] italic text-lux-taupe'}`}>{d.text}</p>
                 </div>
-                <span className="mt-1.5 px-1 text-[10px] text-white/45">
+                <span className="mt-1.5 px-1 font-lux-label text-[11px] text-lux-taupe">
                   {mine ? 'You' : 'Them'} · {ago(d.at)}
                 </span>
               </li>
             );
           })}
         </ol>
+      </div>
 
-        {/* Composer */}
-        <div className="mt-4">
-          <div role="tablist" aria-label="What to send" className="inline-flex gap-1 rounded-full border border-white/10 bg-black/20 p-1">
-            {(
-              [
-                ['note', StickyNote, 'Note'],
-                ['meme', ImageIcon, 'Meme'],
-              ] as [Mode, typeof StickyNote, string][]
-            ).map(([key, Icon, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={mode === key}
-                onClick={() => setMode(key)}
-                className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ${mode === key ? 'text-white' : 'text-brk-text-smoke hover:text-brk-text-cream'}`}
-                style={mode === key ? { background: PINK } : undefined}
-              >
-                <Icon size={13} /> {label}
-              </button>
-            ))}
-          </div>
-
-          {mode === 'note' ? (
-            <div className="mt-3">
-              <div className="relative rounded-2xl border-[3px]" style={{ borderColor: INK, background: CREAM, color: INK, boxShadow: `4px 4px 0 0 ${blocked ? PINK : pop}` }}>
-                <textarea
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value.slice(0, NOTE_MAX))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), sendNote());
-                  }}
-                  rows={2}
-                  placeholder="A postcard, not a chat. Make it count."
-                  aria-label={`Note to ${f.handle}`}
-                  aria-invalid={blocked || undefined}
-                  className="block w-full resize-none bg-transparent px-3.5 pb-8 pt-3 font-display text-[15px] font-bold placeholder:font-semibold placeholder:text-black/40 focus:outline-none"
-                />
-                <span className="absolute bottom-2 left-3.5 text-[11px] font-black tabular-nums opacity-50">
-                  {draft.length}/{NOTE_MAX}
-                </span>
-                <button
-                  type="button"
-                  onClick={sendNote}
-                  disabled={!draft.trim() || blocked}
-                  aria-label="Send note"
-                  className="brk-neo-btn absolute bottom-2 right-2 flex h-9 items-center gap-1.5 rounded-full border-[3px] px-3.5 text-xs font-black text-white disabled:opacity-40"
-                  style={{ borderColor: INK, background: PINK }}
-                >
-                  <Send size={13} strokeWidth={3} /> Drop it
-                </button>
-              </div>
-              <p className="mt-2 min-h-[1.25rem] text-[12px]" style={{ color: blocked ? PINK : undefined }} aria-live="polite">
-                {blocked ? (
-                  <b>That looks like a handle, link or number. Brekup keeps everyone anonymous, so this one won’t send.</b>
-                ) : (
-                  <span className="text-brk-text-smoke">Arrives under your handle. Socials, links and numbers get bounced.</span>
-                )}
+      {/* Confirmations for the header actions */}
+      {danger && (
+        <div className={`shrink-0 border-t px-4 py-4 sm:px-6 ${danger === 'reported' ? 'border-lux-champagne' : 'border-lux-garnet-light'} bg-lux-oxblood`}>
+          {danger === 'remove' && (
+            <>
+              <p className="font-lux-display text-[1.15rem] italic text-lux-ivory">Quietly fade out?</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-lux-taupe">
+                {f.handle} leaves your Rolodex and you leave theirs. They won’t get a notification, just fewer memes.
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button onClick={() => onRemove(f.id)} icon={<UserMinus size={15} strokeWidth={1.5} />} arrow={false} className="!h-10 !w-auto">
+                  Let them go
+                </Button>
+                <Button variant="secondary" onClick={() => setDanger(null)} arrow={false} className="!h-10 !w-auto">
+                  Keep them
+                </Button>
+              </div>
+            </>
+          )}
+          {danger === 'report' && (
+            <>
+              <p className="font-lux-display text-[1.15rem] italic text-lux-ivory">Something off?</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-lux-taupe">
+                We’ll send the last notes and memes to moderation and take them out of your Rolodex. Two reports and they’re out of Brekup for good.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {/* TODO(backend): POST /reports { rolodexId }. Feeds the ban and inviter-trust rules (PRD 5.2). */}
+                <Button onClick={() => setDanger('reported')} icon={<Flag size={15} strokeWidth={1.5} />} arrow={false} className="!h-10 !w-auto">
+                  Send report
+                </Button>
+                <Button variant="secondary" onClick={() => setDanger(null)} arrow={false} className="!h-10 !w-auto">
+                  Never mind
+                </Button>
+              </div>
+            </>
+          )}
+          {danger === 'reported' && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-0 flex-1 text-[13px] text-lux-taupe">
+                <span className="font-lux-display text-[1.05rem] italic text-lux-ivory">Thanks, we’ve got it from here.</span> Moderation will take a look.
+              </p>
+              <Button onClick={() => onRemove(f.id)} arrow={false} className="!h-10 !w-auto">
+                Done
+              </Button>
             </div>
-          ) : (
-            <div className="mt-3">
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {memes.map((m, i) => (
+          )}
+        </div>
+      )}
+
+      {/* Composer */}
+      {danger === null && (
+        <div className="shrink-0 border-t border-lux-line-soft px-4 pb-4 pt-3 sm:px-6">
+          {tray && (
+            <div className="mb-3">
+              <ul className="grid grid-cols-4 gap-2">
+                {memes.map((m) => (
                   <li key={m.id}>
                     <button
                       type="button"
-                      onClick={() => drop({ kind: 'meme', text: m.text, media: m.media })}
+                      onClick={() => {
+                        drop({ kind: 'meme', text: m.text, media: m.media });
+                        setTray(false);
+                      }}
                       aria-label={`Send meme: ${m.text}`}
-                      className="brk-neo brk-neo-press block w-full overflow-hidden rounded-xl border-[3px] text-left"
-                      style={{ borderColor: INK, background: CREAM, color: INK, ['--pop' as string]: POP[i % POP.length] } as React.CSSProperties}
+                      title={m.text}
+                      className="group relative block aspect-[4/3] w-full overflow-hidden border border-lux-line-soft transition-colors duration-300 hover:border-lux-champagne"
                     >
-                      <span className="relative block aspect-[4/3]">
-                        <img src={m.media} alt="" className="h-full w-full object-cover" />
-                        <Watermark />
-                      </span>
-                      <span className="block truncate px-2 py-1.5 text-[11px] font-bold">{m.text}</span>
+                      <img src={m.media} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]" style={{ filter: 'saturate(0.75)' }} />
+                      <Watermark />
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[12px] text-brk-text-smoke">Straight from your Vault. Tap one to fire it off.</p>
+              <p className="mt-2 font-lux-label text-[11px] text-lux-taupe">From your Vault · tap one to send it</p>
             </div>
           )}
-        </div>
-
-        {/* Private jot */}
-        <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brk-text-smoke">
-              <PenLine size={12} /> Memory jot · only you see this
-            </span>
-            {!editingMemo && (
-              <button type="button" onClick={() => setEditingMemo(true)} className="text-xs font-bold text-brk-text-smoke hover:text-brk-text-cream">
-                {f.memo ? 'Edit' : 'Add'}
-              </button>
+          <div className="flex items-end gap-3">
+            <button
+              type="button"
+              onClick={() => setTray((t) => !t)}
+              aria-label={tray ? 'Close memes' : 'Send a meme'}
+              aria-pressed={tray}
+              className={`${iconBtn} h-10 w-10 ${tray ? 'border-lux-champagne bg-lux-champagne text-lux-onyx' : 'border-lux-line text-lux-champagne hover:border-lux-champagne'}`}
+            >
+              <ImageIcon size={16} strokeWidth={1.5} />
+            </button>
+            <div className={`relative min-w-0 flex-1 border-b transition-colors ${blocked ? 'border-lux-garnet-light' : 'border-lux-line focus-within:border-lux-champagne'}`}>
+              <textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value.slice(0, NOTE_MAX))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), sendNote());
+                }}
+                rows={1}
+                placeholder="A postcard, not a chat. Make it count."
+                aria-label={`Note to ${f.handle}`}
+                aria-invalid={blocked || undefined}
+                className="block max-h-28 min-h-[40px] w-full resize-none bg-transparent py-2 pr-14 font-lux-display text-[16px] text-lux-ivory caret-lux-champagne placeholder:font-lux-body placeholder:text-[14px] placeholder:text-lux-taupe placeholder:opacity-70 focus:outline-none"
+              />
+              <span className="absolute bottom-2.5 right-0 font-lux-label text-[11px] tabular-nums text-lux-taupe">
+                {draft.length}/{NOTE_MAX}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={sendNote}
+              disabled={!draft.trim() || blocked}
+              aria-label="Send note"
+              className="flex h-10 shrink-0 items-center gap-1.5 bg-lux-garnet px-4 font-lux-label text-[12px] text-lux-ivory transition-colors duration-300 hover:bg-lux-garnet-hover disabled:cursor-not-allowed disabled:bg-transparent disabled:text-lux-taupe disabled:ring-1 disabled:ring-inset disabled:ring-lux-line-soft"
+            >
+              <Send size={13} strokeWidth={1.5} /> <span className="hidden sm:inline">Drop it</span>
+            </button>
+          </div>
+          <p className="mt-2 min-h-[1rem] text-[11px]" aria-live="polite">
+            {blocked ? (
+              <span className="text-lux-garnet-light">That looks like a handle, link or number. Brekup keeps everyone anonymous, so this one won’t send.</span>
+            ) : (
+              <span className="text-lux-taupe">
+                Arrives under your handle. Watermarked with your ID · {VIEWER_ID}
+              </span>
             )}
-          </div>
-          {editingMemo ? (
-            <input
-              autoFocus
-              defaultValue={f.memo}
-              maxLength={NOTE_MAX}
-              placeholder="So future you remembers who this is"
-              aria-label="Memory jot"
-              onBlur={(e) => {
-                // TODO(backend): PATCH /rolodex/:id { memo }. Private, never shown to them.
-                const memo = e.target.value.trim();
-                onUpdate(f.id, (p) => ({ ...p, memo }));
-                setEditingMemo(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-                if (e.key === 'Escape') (e.stopPropagation(), e.preventDefault(), setEditingMemo(false));
-              }}
-              className="mt-2 w-full rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm focus:border-white/35 focus:outline-none"
-            />
-          ) : (
-            <p className="mt-1.5 text-sm">{f.memo || <span className="text-brk-text-smoke">Nothing yet. Cat names, hot takes, the song they hummed.</span>}</p>
-          )}
+          </p>
         </div>
-
-        {/* Exits */}
-        {danger === null && (
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold text-brk-text-smoke">
-            <button type="button" onClick={() => setDanger('remove')} className="flex items-center gap-1.5 hover:text-brk-text-cream">
-              <UserMinus size={14} /> Let them go
-            </button>
-            <button type="button" onClick={() => setDanger('report')} className="flex items-center gap-1.5 hover:text-brk-text-cream">
-              <Flag size={14} /> Report
-            </button>
-          </div>
-        )}
-
-        {danger === 'remove' && (
-          <div className="mt-5 rounded-2xl border border-white/10 bg-black/25 p-4">
-            <p className="font-display text-base font-extrabold">Quietly fade out?</p>
-            <p className="mt-1 text-[13px] text-brk-text-smoke">
-              {f.handle} leaves your Rolodex and you leave theirs. They won’t get a notification, just fewer memes. No certificate for this one.
-            </p>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <Button onClick={() => onRemove(f.id)} icon={<UserMinus size={18} />} arrow={false}>
-                Let them go
-              </Button>
-              <Button variant="secondary" onClick={() => setDanger(null)} arrow={false}>
-                Keep them
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {danger === 'report' && (
-          <div className="mt-5 rounded-2xl border border-white/10 bg-black/25 p-4">
-            <p className="font-display text-base font-extrabold">Something off?</p>
-            <p className="mt-1 text-[13px] text-brk-text-smoke">
-              We’ll send the last notes and memes to moderation and take them out of your Rolodex. Two reports and they’re out of Brekup for good.
-            </p>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              {/* TODO(backend): POST /reports { rolodexId }. Feeds the ban and inviter-trust rules (PRD 5.2). */}
-              <Button onClick={() => setDanger('reported')} icon={<Flag size={18} />} arrow={false}>
-                Send report
-              </Button>
-              <Button variant="secondary" onClick={() => setDanger(null)} arrow={false}>
-                Never mind
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {danger === 'reported' && (
-          <div className="mt-5 rounded-2xl border border-white/10 bg-black/25 p-4">
-            <p className="font-display text-base font-extrabold">Thanks. We’ve got it from here.</p>
-            <p className="mt-1 text-[13px] text-brk-text-smoke">Moderation will take a look. They’re out of your Rolodex now.</p>
-            <div className="mt-4">
-              <Button onClick={() => onRemove(f.id)} arrow={false} className="sm:!w-auto">
-                Done
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <p className="mt-5 flex items-center gap-1.5 text-[11px] text-white/45">
-          <Lock size={12} /> Watermarked with your ID · {VIEWER_ID}
-        </p>
-      </div>
-    </Popup>
+      )}
+    </div>
   );
 };

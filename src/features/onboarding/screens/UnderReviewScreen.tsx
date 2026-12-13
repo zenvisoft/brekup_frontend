@@ -6,7 +6,7 @@ import React from 'react';
 import { Clock, UserSearch, Users } from 'lucide-react';
 import { QueueAnimation } from '../components/QueueAnimation';
 import type { QueueStats } from '../types';
-import { Accent, BottomActions, Button, Card, ScreenTitle, StatusIcon, StepHeader } from '../components/ui';
+import { Accent, BottomActions, Button, Card, ScreenTitle, StatusIcon, StepHeader } from '../components/lux';
 
 export interface UnderReviewScreenProps {
   variant: 'queue' | 'human-review';
@@ -28,12 +28,12 @@ export const formatEta = (minutes: number): string => {
 };
 
 const Stat: React.FC<{ icon: React.ReactNode; value: string; label: string }> = ({ icon, value, label }) => (
-  <div className="flex flex-col gap-1 rounded-3xl border border-brk-line-chrome bg-brk-bg-booth p-5">
-    <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-brk-text-smoke">
+  <div className="flex flex-col gap-3 border border-lux-line-soft bg-lux-surface p-5">
+    <span className="flex items-center gap-2 font-lux-label text-[12px] text-lux-taupe">
       {icon}
       {label}
     </span>
-    <span className="font-display text-[1.75rem] font-extrabold leading-none tracking-tight tabular-nums text-brk-text-cream">{value}</span>
+    <span className="font-lux-display text-[2.25rem] italic leading-none tabular-nums text-lux-champagne">{value}</span>
   </div>
 );
 
@@ -44,8 +44,8 @@ export const UnderReviewScreen: React.FC<UnderReviewScreenProps> = ({ variant, q
     <StepHeader />
 
     {variant === 'human-review' ? (
-      <StatusIcon tone="amber">
-        <UserSearch size={34} />
+      <StatusIcon>
+        <UserSearch size={30} strokeWidth={1.25} />
       </StatusIcon>
     ) : (
       <QueueAnimation className="mb-8" />
@@ -56,7 +56,7 @@ export const UnderReviewScreen: React.FC<UnderReviewScreenProps> = ({ variant, q
         eyebrow="Application submitted"
         title={
           <>
-            We're <Accent color="cobalt">checking</Accent> your vibe.
+            We're <Accent>checking</Accent> your vibe.
           </>
         }
         subtitle={
@@ -77,26 +77,26 @@ export const UnderReviewScreen: React.FC<UnderReviewScreenProps> = ({ variant, q
 
     {variant === 'queue' && stats && (
       <div className="mb-3 grid grid-cols-2 gap-3" aria-live="polite">
-        <Stat icon={<Users size={12} />} label="Ahead of you" value={stats.ahead.toLocaleString()} />
-        <Stat icon={<Clock size={12} />} label="Est. wait" value={formatEta(stats.etaMinutes)} />
+        <Stat icon={<Users size={12} strokeWidth={1.5} />} label="Ahead of you" value={stats.ahead.toLocaleString()} />
+        <Stat icon={<Clock size={12} strokeWidth={1.5} />} label="Est. wait" value={formatEta(stats.etaMinutes)} />
       </div>
     )}
 
     <Card>
-      <ol className="flex flex-col gap-4" aria-label="Review progress">
+      <ol className="flex flex-col gap-5" aria-label="Review progress">
         {STEPS.map((label, i) => {
           const done = i === 0 || (variant === 'human-review' && i === 1);
           const active = !done && (i === 1 || (variant === 'human-review' && i === 2));
           return (
-            <li key={label} className="flex items-center gap-3">
+            <li key={label} className="flex items-center gap-4">
               <span
-                className={`grid h-6 w-6 place-items-center rounded-full font-mono text-[11px] font-bold ${
-                  done ? 'bg-brk-lime-300 text-brk-lime-950' : active ? 'bg-brk-cobalt-500 text-brk-cobalt-50 animate-pulse' : 'bg-brk-bg-vinyl text-brk-text-ash'
+                className={`grid h-7 w-7 place-items-center rounded-full border font-lux-display text-[13px] italic ${
+                  done ? 'border-lux-champagne bg-lux-champagne text-lux-onyx' : active ? 'border-lux-champagne text-lux-champagne animate-pulse' : 'border-lux-line-soft text-lux-taupe'
                 }`}
               >
                 {done ? '✓' : i + 1}
               </span>
-              <span className={done || active ? 'text-brk-text-cream' : 'text-brk-text-ash'}>{label}</span>
+              <span className={`text-[15px] ${done || active ? 'text-lux-ivory' : 'text-lux-taupe'}`}>{label}</span>
             </li>
           );
         })}

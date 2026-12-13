@@ -5,7 +5,8 @@
  *  - Memes can be sent to Rolodex friends: notes and memes only, no chat (4.6, ROL-1, D6).
  *  - A protected screen: no screenshots in the native apps, a watermark with your anonymous ID on web (5.5).
  *  - Only anonymous handles are ever shown (6.3).
- * Same look as Profile: dark glass panels, cream neobrutal cards, pointer-following glow behind.
+ * Luxury theme, same as Profile: a black-and-champagne capacity card, hairline meme cards in a masonry grid,
+ * Playfair italic for names and quotes, the quiet garnet glow behind.
  */
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
@@ -25,18 +26,13 @@ import {
   X,
 } from 'lucide-react';
 import type { AppPage } from '../shell/TopNav';
-import { NEO_CSS, POP } from '../call/neo';
 import { FluidGlow } from '../call/FluidGlow';
 import { Popup } from '../call/Popup';
-import { Button } from '../onboarding/components/ui';
+import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 import { type Post, type Source, SOURCES } from '../call/Feed';
 import { readVault, removeFromVault, VAULT_CAPACITY } from './vaultStore';
 
-const PINK = 'var(--brk-cherry-500)';
-const COBALT = 'var(--brk-cobalt-400)';
-const INK = 'var(--brk-bg-ink)';
-const CREAM = '#FFF6E8';
-const BOING = 'cubic-bezier(0.34,1.56,0.64,1)';
+const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
 type Loot = Post & { stolenAt: number; from: string; debate?: string };
 
@@ -74,76 +70,74 @@ const ago = (t: number) => {
 
 /** Tiled, faint "your ID" watermark over protected media (PRD 5.5, web deterrent). */
 const watermark = (() => {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='90'><text x='0' y='55' transform='rotate(-18 90 45)' font-family='monospace' font-size='11' font-weight='700' fill='white' fill-opacity='0.28'>${VIEWER_ID}</text></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='90'><text x='0' y='55' transform='rotate(-18 90 45)' font-family='monospace' font-size='11' font-weight='700' fill='white' fill-opacity='0.22'>${VIEWER_ID}</text></svg>`;
   return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
 })();
 const Watermark: React.FC = () => (
   <span aria-hidden="true" className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: watermark }} />
 );
 
-/** Dark glass panel, same as Profile's. */
+/** Hairline panel on a smoky surface, same as Profile's. */
 const Panel: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = '', children }) => (
-  <section
-    className={`rounded-[28px] border border-white/10 ${className}`}
-    style={{ background: 'linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02) 45%, color-mix(in oklab, var(--brk-cobalt-500) 8%, transparent))' }}
-  >
-    {children}
-  </section>
+  <section className={`border border-lux-line-soft bg-[color-mix(in_srgb,var(--lux-surface)_70%,transparent)] backdrop-blur-sm ${className}`}>{children}</section>
 );
 
-/** Source sticker, as on the call's Feed cards. */
+/** Where the meme came from: small icon + spaced label. */
 const SourceTag: React.FC<{ source: Source }> = ({ source }) => {
-  const { label, Icon, tint } = SOURCES[source];
+  const { label, Icon } = SOURCES[source];
   return (
-    <span className="flex shrink-0 rotate-2 items-center gap-1 rounded-md border-2 px-1.5 py-0.5 text-[10px] font-black uppercase" style={{ borderColor: INK, background: tint, color: INK }}>
-      <Icon size={11} strokeWidth={3} /> {label}
+    <span className="flex shrink-0 items-center gap-1.5 font-lux-label text-[11px] text-lux-taupe">
+      <Icon size={12} strokeWidth={1.5} /> {label}
     </span>
   );
 };
 
+const GRADE = { filter: 'saturate(0.75) contrast(1.05)' };
+
 /** The meme itself: picture, video thumbnail, track or plain text post. */
 const LootBody: React.FC<{ item: Loot; large?: boolean }> = ({ item, large }) => {
-  const { tint } = SOURCES[item.source];
   if (item.track) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border-2 bg-white p-2" style={{ borderColor: INK }}>
-        <div className={`relative shrink-0 overflow-hidden rounded-lg border-2 ${large ? 'h-24 w-24' : 'h-14 w-14'}`} style={{ borderColor: INK }}>
-          <img src={item.media} alt="" className="h-full w-full object-cover" />
+      <div className="flex items-center gap-3.5 border border-lux-line-soft p-2.5">
+        <div className={`relative shrink-0 overflow-hidden ${large ? 'h-24 w-24' : 'h-14 w-14'}`}>
+          <img src={item.media} alt="" className="h-full w-full object-cover" style={GRADE} />
           <Watermark />
         </div>
         <div className="min-w-0 flex-1">
-          <div className={`truncate font-display font-black ${large ? 'text-lg' : 'text-sm'}`}>{item.track.title}</div>
-          <div className="truncate text-xs font-semibold text-black/60">{item.track.artist}</div>
+          <div className={`truncate font-lux-display italic text-lux-ivory ${large ? 'text-[1.5rem]' : 'text-[17px]'}`}>{item.track.title}</div>
+          <div className="mt-0.5 truncate text-xs text-lux-taupe">{item.track.artist}</div>
         </div>
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2" style={{ borderColor: INK, background: tint }}>
-          <Play size={14} fill="currentColor" />
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-lux-champagne text-lux-champagne">
+          <Play size={13} strokeWidth={1.5} fill="currentColor" />
         </span>
       </div>
     );
   }
   if (item.media) {
     return (
-      <div className="relative overflow-hidden rounded-xl border-2" style={{ borderColor: INK }}>
-        <img src={item.media} alt="" className={`w-full object-cover ${large ? 'max-h-[46vh]' : ''}`} />
+      <div className="relative overflow-hidden">
+        <img src={item.media} alt="" className={`w-full object-cover ${large ? 'max-h-[46vh]' : ''}`} style={GRADE} />
         <Watermark />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-1.5 border border-lux-line" />
         {item.source === 'youtube' && (
           <span className="absolute inset-0 grid place-items-center">
-            <span className="grid h-11 w-11 place-items-center rounded-full border-2" style={{ borderColor: INK, background: tint, boxShadow: `3px 3px 0 0 ${INK}` }}>
-              <Play size={17} fill="currentColor" />
+            <span className="grid h-12 w-12 place-items-center rounded-full border border-lux-ivory bg-[color-mix(in_srgb,var(--lux-onyx)_45%,transparent)] text-lux-ivory backdrop-blur-sm">
+              <Play size={16} strokeWidth={1.5} fill="currentColor" />
             </span>
           </span>
         )}
       </div>
     );
   }
-  // Text post: big quote on a coloured slab, like a sticker.
+  // Text post: a pull quote between champagne marks.
   return (
-    <div className="rounded-xl border-2 bg-white px-4 py-5" style={{ borderColor: INK }}>
-      <p className={`font-display font-black leading-snug ${large ? 'text-2xl' : 'text-[17px]'}`}>“{item.text}”</p>
+    <div className="relative border-y border-lux-line px-2 py-6 text-center">
+      <span aria-hidden="true" className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-lux-champagne" />
+      <p className={`font-lux-display italic leading-snug text-lux-ivory ${large ? 'text-[1.8rem]' : 'text-[1.3rem]'}`}>“{item.text}”</p>
+      <span aria-hidden="true" className="absolute bottom-0 left-1/2 h-1.5 w-1.5 -translate-x-1/2 translate-y-1/2 rotate-45 bg-lux-champagne" />
     </div>
   );
 };
-
 export interface VaultPageProps {
   onNavigate?: (page: AppPage) => void;
 }
@@ -186,103 +180,109 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
     setOpenId(null);
   };
 
-  const enter = (i: number) => ({ animation: `brkVaultIn 600ms cubic-bezier(0.22,1,0.36,1) ${i * 70}ms both` });
+  const enter = (i: number) => ({ animation: `luxVaultIn 800ms ${EASE} ${i * 80}ms both` });
+  const label = full ? 'Full' : count > VAULT_CAPACITY * 0.8 ? 'Getting snug' : 'Plenty of room';
 
   return (
     <div className="flex flex-col gap-6">
       <style>{`
-        ${NEO_CSS}
-        @keyframes brkVaultIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
-        @keyframes brkSafeIn { from { opacity: 0; transform: translateY(20px) rotate(6deg) } to { opacity: 1; transform: rotate(1.5deg) } }
-        @keyframes brkLootIn { from { opacity: 0; transform: translateY(28px) rotate(var(--tilt)) scale(0.92) } to { opacity: 1; transform: none } }
-        .brk-loot { animation: brkLootIn 650ms ${BOING} both }
-        @media (prefers-reduced-motion: reduce) { .brk-vault * { animation: none !important } }
+        @keyframes luxVaultIn { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
+        @keyframes luxLootIn { from { opacity: 0; transform: translateY(24px) } to { opacity: 1; transform: none } }
+        .lux-loot { animation: luxLootIn 800ms ${EASE} both }
+        @media (prefers-reduced-motion: reduce) { .lux-vault * { animation: none !important } }
       `}</style>
 
-      <FluidGlow color={PINK} />
+      <FluidGlow color="var(--lux-garnet)" lux />
 
-      <div className="brk-vault relative flex flex-col gap-6">
+      <div className="lux-vault relative flex flex-col gap-6">
         {/* ── Hero: intro + the safe ─────────────────────────────── */}
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-12">
+        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-16">
           <div style={enter(0)}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs text-brk-text-smoke">
-              <Lock size={13} /> Protected screen · no screenshots
-            </span>
-            <h1 className="mt-4 font-display text-[2.4rem] font-extrabold leading-[1.02] tracking-tight sm:text-[3.1rem]">
+            <Eyebrow>
+              <Lock size={12} strokeWidth={1.5} /> Protected screen · no screenshots
+            </Eyebrow>
+            <h1 className="mt-6 font-lux-display text-[2.6rem] uppercase leading-[0.94] tracking-[-0.04em] sm:text-[3.6rem]">
               The Meme Vault.
               <br />
-              <span style={{ color: PINK }}>Finders keepers.</span>
+              <Accent>Finders keepers.</Accent>
             </h1>
-            <p className="mt-4 max-w-md text-[15px] leading-relaxed text-brk-text-smoke">
-              Every meme you tapped <b className="text-brk-text-cream">Steal</b> on lives here for good. Strangers came and went, the memes stayed.
-              Send the best ones to your Rolodex people.
+            <p className="mt-6 max-w-md text-[15px] leading-relaxed text-lux-taupe">
+              Every meme you tapped <span className="text-lux-ivory">Steal</span> on lives here for good. Strangers came and went, the memes stayed. Send the best
+              ones to your Rolodex people.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={18} />} arrow={false} className="!w-auto">
+            {/* Two equal halves on one line */}
+            <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
+              <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
                 Go steal more
               </Button>
-              <Button variant="secondary" onClick={() => onNavigate?.('rolodex')} icon={<Send size={18} />} arrow={false} className="!w-auto">
+              <Button variant="secondary" onClick={() => onNavigate?.('rolodex')} icon={<Send size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
                 Rolodex
               </Button>
             </div>
           </div>
 
           {/* The safe: capacity, top supplier, Plus expansion */}
-          <div className="relative mx-auto w-full max-w-[440px] pb-3 pr-3">
+          <div className="relative mx-auto w-full max-w-[460px]">
             <div
-              className="relative overflow-hidden rounded-[30px] border-[3px] p-6"
-              style={{ borderColor: INK, background: CREAM, color: INK, boxShadow: `12px 12px 0 0 ${COBALT}`, animation: 'brkSafeIn 700ms cubic-bezier(0.22,1,0.36,1) both', transform: 'rotate(1.5deg)' }}
+              className="relative border border-lux-champagne p-7 shadow-[0_50px_90px_-30px_rgba(0,0,0,0.95)] sm:p-8"
+              style={{
+                background: 'radial-gradient(90% 70% at 0% 0%, color-mix(in srgb, var(--lux-oxblood) 90%, transparent), transparent 70%), var(--lux-onyx)',
+                animation: `luxVaultIn 900ms ${EASE} both`,
+              }}
             >
-              <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider opacity-60">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-2 border border-lux-line" />
+              <div className="relative flex items-center justify-between font-lux-label text-[11px] text-lux-taupe">
                 <span>Vault capacity</span>
-                <span>Free tier</span>
+                <span className="text-lux-champagne">Free tier</span>
               </div>
 
-              <div className="mt-3 flex items-end gap-2">
-                <span className="font-display text-[4.2rem] font-black leading-[0.85] tabular-nums">{count}</span>
-                <span className="mb-1 font-display text-xl font-black opacity-40">/ {VAULT_CAPACITY}</span>
-                <span
-                  className="mb-2 ml-auto -rotate-3 rounded-md border-2 px-2 py-0.5 text-[10px] font-black uppercase text-white"
-                  style={{ borderColor: INK, background: full ? PINK : 'var(--brk-cobalt-500)' }}
-                >
-                  {full ? 'Bursting' : count > VAULT_CAPACITY * 0.8 ? 'Getting snug' : 'Plenty of room'}
+              <div className="relative mt-4 flex items-end gap-2">
+                <span className="font-lux-display text-[4.6rem] italic leading-[0.85] tabular-nums text-lux-ivory">{count}</span>
+                <span className="mb-1.5 font-lux-label text-[14px] text-lux-taupe">/ {VAULT_CAPACITY}</span>
+                <span className={`mb-2.5 ml-auto border px-2 py-0.5 font-lux-label text-[11px] ${full ? 'border-lux-garnet bg-lux-garnet text-lux-ivory' : 'border-lux-champagne text-lux-champagne'}`}>
+                  {label}
                 </span>
               </div>
 
-              {/* Chunky segmented meter, ten slots */}
-              <div className="mt-4 grid grid-cols-10 gap-1" role="meter" aria-valuemin={0} aria-valuemax={VAULT_CAPACITY} aria-valuenow={count} aria-label="Vault space used">
+              {/* Ten diamonds, filling with champagne */}
+              <div
+                className="relative mt-6 flex justify-between px-1"
+                role="meter"
+                aria-valuemin={0}
+                aria-valuemax={VAULT_CAPACITY}
+                aria-valuenow={count}
+                aria-label="Vault space used"
+              >
                 {Array.from({ length: 10 }, (_, i) => {
                   const slot = Math.max(0, Math.min(1, fillPct / 10 - i));
                   return (
-                    <span key={i} className="relative h-5 overflow-hidden rounded-[5px] border-2" style={{ borderColor: INK }}>
-                      <span className="absolute inset-y-0 left-0" style={{ width: `${slot * 100}%`, background: i % 2 ? COBALT : PINK }} />
+                    <span key={i} className="relative h-3.5 w-3.5 rotate-45 overflow-hidden border border-lux-champagne">
+                      <span className="absolute inset-0 origin-left bg-lux-champagne" style={{ transform: `scaleX(${slot})` }} />
                     </span>
                   );
                 })}
               </div>
 
-              <dl className="mt-5 space-y-3 text-sm">
-                <div className="flex items-baseline justify-between gap-4 border-t-2 border-dashed pt-3" style={{ borderColor: INK }}>
-                  <dt className="flex shrink-0 items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide opacity-60">
-                    <Trophy size={12} strokeWidth={3} /> Top supplier
+              <dl className="relative mt-7 text-sm">
+                <div className="flex items-baseline justify-between gap-4 border-t border-lux-line-soft py-3">
+                  <dt className="flex shrink-0 items-center gap-1.5 font-lux-label text-[11px] text-lux-taupe">
+                    <Trophy size={12} strokeWidth={1.5} className="text-lux-champagne" /> Top supplier
                   </dt>
-                  <dd className="truncate font-display font-black">{topSupplier ? `${topSupplier[0]} (${topSupplier[1]})` : 'Nobody yet'}</dd>
+                  <dd className="truncate font-lux-display italic text-lux-ivory">{topSupplier ? `${topSupplier[0]} (${topSupplier[1]})` : 'Nobody yet'}</dd>
                 </div>
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-[11px] font-extrabold uppercase tracking-wide opacity-60">Last heist</dt>
-                  <dd className="font-display font-black">{count ? ago(Math.max(...items.map((i) => i.stolenAt))) : 'Never'}</dd>
+                <div className="flex items-baseline justify-between gap-4 border-t border-lux-line-soft py-3">
+                  <dt className="font-lux-label text-[11px] text-lux-taupe">Last heist</dt>
+                  <dd className="font-lux-display italic text-lux-ivory">{count ? ago(Math.max(...items.map((i) => i.stolenAt))) : 'Never'}</dd>
                 </div>
               </dl>
 
-              <div className="mt-5 flex items-center gap-3 rounded-2xl border-2 bg-white px-3.5 py-2.5" style={{ borderColor: INK }}>
-                <Crown size={18} className="shrink-0" />
+              <div className="relative mt-3 flex items-center gap-3.5 border border-lux-line bg-lux-oxblood px-4 py-3">
+                <Crown size={18} strokeWidth={1.25} className="shrink-0 text-lux-champagne" />
                 <div className="min-w-0 flex-1">
-                  <div className="font-display text-sm font-black">Bigger vault with Plus</div>
-                  <div className="text-[12px] font-semibold opacity-60">Room for your entire meme heist.</div>
+                  <div className="font-lux-label text-[12px] text-lux-ivory">Bigger vault with Plus</div>
+                  <div className="mt-0.5 text-[12px] text-lux-taupe">Room for your entire meme heist.</div>
                 </div>
-                <span className="rotate-2 rounded-md border-2 px-1.5 py-0.5 text-[10px] font-black uppercase text-white" style={{ borderColor: INK, background: PINK }}>
-                  Soon
-                </span>
+                <span className="border border-lux-champagne px-1.5 py-0.5 font-lux-label text-[11px] text-lux-champagne">Soon</span>
               </div>
             </div>
           </div>
@@ -290,102 +290,95 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
 
         {/* ── Toolbar: search, sort ──────────────────────────────── */}
         <div style={enter(2)}>
-          <Panel className="p-3">
-            <div className="flex gap-2">
-              <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3.5 text-sm focus-within:border-white/30">
-                <Search size={15} className="shrink-0 text-brk-text-smoke" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search your loot"
-                  aria-label="Search your vault"
-                  className="min-w-0 flex-1 bg-transparent placeholder:text-brk-text-smoke focus:outline-none"
-                />
-                {query && (
-                  <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-brk-text-smoke hover:text-brk-text-cream">
-                    <X size={14} />
-                  </button>
-                )}
-              </label>
-              <button
-                type="button"
-                onClick={() => setSort((s) => (s === 'new' ? 'old' : 'new'))}
-                className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-3.5 text-xs font-bold text-brk-text-smoke transition-colors hover:text-brk-text-cream"
-              >
-                <ArrowDownUp size={14} /> {sort === 'new' ? 'Newest' : 'Oldest'}
-              </button>
-            </div>
-          </Panel>
+          <div className="flex items-center gap-4 border-b border-lux-line pb-1">
+            <label className="flex h-12 min-w-0 flex-1 items-center gap-3 text-[15px]">
+              <Search size={16} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search your loot"
+                aria-label="Search your vault"
+                className="min-w-0 flex-1 bg-transparent text-lux-ivory caret-lux-champagne placeholder:text-lux-taupe placeholder:opacity-70 focus:outline-none"
+              />
+              {query && (
+                <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-lux-taupe hover:text-lux-champagne">
+                  <X size={15} strokeWidth={1.5} />
+                </button>
+              )}
+            </label>
+            <span className="hidden font-lux-label text-[12px] text-lux-taupe sm:inline">
+              <span className="font-lux-display text-[15px] normal-case italic tracking-normal text-lux-champagne">{shown.length}</span> pieces
+            </span>
+            <button
+              type="button"
+              onClick={() => setSort((s) => (s === 'new' ? 'old' : 'new'))}
+              className="flex h-10 shrink-0 items-center gap-2 border border-lux-line-soft px-3.5 font-lux-label text-[12px] text-lux-taupe transition-colors hover:border-lux-champagne hover:text-lux-champagne"
+            >
+              <ArrowDownUp size={13} strokeWidth={1.5} /> {sort === 'new' ? 'Newest' : 'Oldest'}
+            </button>
+          </div>
         </div>
 
         {/* ── The loot ───────────────────────────────────────────── */}
         {shown.length === 0 ? (
-          <Panel className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="grid h-16 w-16 -rotate-6 place-items-center rounded-2xl border-[3px]" style={{ borderColor: INK, background: CREAM, color: INK, boxShadow: `6px 6px 0 0 ${PINK}` }}>
-              <Archive size={28} strokeWidth={2.5} />
+          <Panel className="flex flex-col items-center px-6 py-16 text-center">
+            <span className="relative grid h-16 w-16 place-items-center">
+              <span className="absolute h-11 w-11 rotate-45 border border-lux-champagne" />
+              <Archive size={20} strokeWidth={1.25} className="relative text-lux-champagne" />
             </span>
-            <p className="mt-5 font-display text-xl font-extrabold">{count === 0 ? 'Vault’s empty. Suspiciously clean.' : 'Nothing matches that.'}</p>
-            <p className="mt-1.5 max-w-sm text-sm text-brk-text-smoke">
-              {count === 0
-                ? 'When someone shows you a meme on a call, tap Steal. It lands here, forever yours.'
-                : 'Try a different search. The loot is in here somewhere.'}
+            <p className="mt-6 font-lux-display text-[1.6rem] italic text-lux-ivory">{count === 0 ? 'Vault’s empty. Suspiciously clean.' : 'Nothing matches that.'}</p>
+            <p className="mt-2 max-w-sm text-sm text-lux-taupe">
+              {count === 0 ? 'When someone shows you a meme on a call, tap Steal. It lands here, forever yours.' : 'Try a different search. The loot is in here somewhere.'}
             </p>
             {count === 0 && (
-              <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={18} />} arrow={false} className="mt-6 !w-auto">
+              <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={17} strokeWidth={1.5} />} arrow={false} className="mt-8 !w-auto">
                 Find a table
               </Button>
             )}
           </Panel>
         ) : (
           <div className="columns-1 gap-6 sm:columns-2 lg:columns-3">
-            {shown.map((item, i) => {
-              const pop = POP[i % POP.length];
-              const tilt = i % 2 ? 4 : -4;
-              return (
-                <div key={item.id} className="brk-loot mb-6 break-inside-avoid pb-2 pr-2" style={{ ['--tilt' as string]: `${tilt}deg`, animationDelay: `${Math.min(i, 8) * 60}ms` }}>
-                  <article
-                    className="brk-neo overflow-hidden rounded-2xl border-[3px]"
-                    style={{ borderColor: INK, background: CREAM, color: INK, ['--pop' as string]: pop } as React.CSSProperties}
+            {shown.map((item, i) => (
+              <div key={item.id} className="lux-loot mb-6 break-inside-avoid" style={{ animationDelay: `${Math.min(i, 8) * 70}ms` }}>
+                <article className="group border border-lux-line-soft bg-[color-mix(in_srgb,var(--lux-surface)_80%,transparent)] transition-colors duration-500 hover:border-lux-line">
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(item.id)}
+                    aria-label={`Open: ${item.track?.title ?? item.text}`}
+                    className="block w-full text-left focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-4 focus-visible:outline-lux-champagne"
                   >
-                    <button
-                      type="button"
-                      onClick={() => setOpenId(item.id)}
-                      aria-label={`Open: ${item.track?.title ?? item.text}`}
-                      className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brk-cobalt-400"
-                    >
-                      <header className="flex items-center gap-2 px-3.5 pt-3 text-xs">
-                        <span className="min-w-0 truncate font-display text-[13px] font-black">{item.handle}</span>
-                        <span className="ml-auto">
-                          <SourceTag source={item.source} />
-                        </span>
-                      </header>
-                      <div className="px-3.5 pt-3">
-                        <LootBody item={item} />
-                      </div>
-                      {(item.media || item.track) && <p className="px-3.5 pt-2.5 text-[13px] font-bold leading-snug">{item.text}</p>}
-                    </button>
-
-                    <footer className="mt-3 flex items-center gap-2 border-t-2 border-dashed px-3.5 py-2.5 text-[11px]" style={{ borderColor: INK }}>
-                      <span className="min-w-0 truncate font-semibold opacity-60">
-                        Lifted from <b className="opacity-100">{item.from}</b> · {ago(item.stolenAt)}
+                    <header className="flex items-center gap-2 px-5 pt-4">
+                      <span className="min-w-0 truncate font-lux-label text-[12px] text-lux-ivory">{item.handle}</span>
+                      <span className="ml-auto">
+                        <SourceTag source={item.source} />
                       </span>
-                      {item.likes && (
-                        <span className="ml-auto flex shrink-0 items-center gap-1 font-bold">
-                          <Heart size={12} strokeWidth={2.5} /> {item.likes}
-                        </span>
-                      )}
-                    </footer>
-                  </article>
-                </div>
-              );
-            })}
+                    </header>
+                    <div className="px-5 pt-4">
+                      <LootBody item={item} />
+                    </div>
+                    {(item.media || item.track) && <p className="px-5 pt-3.5 text-[14px] leading-snug text-lux-ivory">{item.text}</p>}
+                  </button>
+
+                  <footer className="mt-4 flex items-center gap-2 border-t border-lux-line-soft px-5 py-3 text-[12px]">
+                    <span className="min-w-0 truncate text-lux-taupe">
+                      Lifted from <span className="font-lux-display italic text-lux-champagne">{item.from}</span> · {ago(item.stolenAt)}
+                    </span>
+                    {item.likes && (
+                      <span className="ml-auto flex shrink-0 items-center gap-1 text-lux-taupe">
+                        <Heart size={12} strokeWidth={1.5} /> {item.likes}
+                      </span>
+                    )}
+                  </footer>
+                </article>
+              </div>
+            ))}
           </div>
         )}
 
         {/* ── Fine print ─────────────────────────────────────────── */}
-        <div style={enter(4)} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-5 text-[12px] text-brk-text-smoke">
-          <span className="flex items-center gap-1.5">
-            <EyeOff size={13} /> Only you can see your vault.
+        <div style={enter(4)} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-lux-line pt-6 text-[12px] text-lux-taupe">
+          <span className="flex items-center gap-1.5 font-lux-label text-[12px]">
+            <EyeOff size={13} strokeWidth={1.5} className="text-lux-champagne" /> Only you can see your vault
           </span>
           <span>On web, everything here carries a faint watermark with your anonymous ID. Leaks are traceable. Don’t be that person.</span>
         </div>
@@ -395,7 +388,6 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
     </div>
   );
 };
-
 /** One meme, up close: where it came from, send it to a Rolodex friend, or let it go. */
 const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: (id: string) => void }> = ({ item, onClose, onRelease }) => {
   const titleId = useId();
@@ -419,57 +411,62 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
   const send = (who: string) => setSentTo((s) => new Set(s).add(who));
 
   return (
-    <Popup open={!!item} onClose={onClose} labelledBy={titleId} width={620}>
-      <div className="flex items-start gap-3">
+    <Popup open={!!item} onClose={onClose} labelledBy={titleId} width={640} lux className="p-6 sm:p-9">
+      <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <SourceTag source={shown.source} />
-            <span className="text-xs text-brk-text-smoke">{shown.handle}</span>
+            <span className="font-lux-label text-[11px] text-lux-ivory">{shown.handle}</span>
           </div>
-          <h2 id={titleId} className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-tight">
-            Lifted from <span style={{ color: PINK }}>{shown.from}</span>
+          <h2 id={titleId} className="mt-4 font-lux-display text-[2rem] uppercase leading-[0.95] tracking-[-0.03em]">
+            Lifted from <Accent>{shown.from}</Accent>
           </h2>
-          <p className="mt-1 text-[13px] text-brk-text-smoke">
+          <p className="mt-3 text-[13px] text-lux-taupe">
             {ago(shown.stolenAt)}
             {shown.debate && (
               <>
                 {' '}
-                · while arguing <i className="text-brk-text-cream">{shown.debate}</i>
+                · while arguing <span className="font-lux-display italic text-lux-ivory">{shown.debate}</span>
               </>
             )}
           </p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/15 transition-colors hover:bg-white/10">
-          <X size={18} />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="grid h-10 w-10 shrink-0 place-items-center border border-lux-line-soft text-lux-taupe transition-colors hover:border-lux-champagne hover:text-lux-champagne"
+        >
+          <X size={17} strokeWidth={1.5} />
         </button>
       </div>
 
-      <div className="mt-5 rounded-2xl border-[3px] p-3.5" style={{ borderColor: INK, background: CREAM, color: INK, boxShadow: `6px 6px 0 0 ${COBALT}` }}>
+      <div className="mt-6 border border-lux-line bg-lux-surface p-4">
         <LootBody item={shown} large />
-        {(shown.media || shown.track) && <p className="px-1 pt-3 font-display text-[15px] font-bold leading-snug">{shown.text}</p>}
+        {(shown.media || shown.track) && <p className="px-1 pt-4 text-[15px] leading-snug text-lux-ivory">{shown.text}</p>}
       </div>
 
       {mode === 'view' && (
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button onClick={() => setMode('send')} icon={<Send size={18} />} arrow={false}>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <Button onClick={() => setMode('send')} icon={<Send size={17} strokeWidth={1.5} />} arrow={false}>
             Send to a friend
           </Button>
-          <Button variant="secondary" onClick={() => setMode('release')} icon={<Trash2 size={18} />} arrow={false}>
+          <Button variant="secondary" onClick={() => setMode('release')} icon={<Trash2 size={17} strokeWidth={1.5} />} arrow={false}>
             Release
           </Button>
         </div>
       )}
 
       {mode === 'send' && (
-        <div className="mt-6">
+        <div className="mt-7">
           <div className="flex items-center justify-between">
-            <p className="font-display text-base font-extrabold">Who deserves this?</p>
-            <button type="button" onClick={() => setMode('view')} className="text-xs font-bold text-brk-text-smoke hover:text-brk-text-cream">
+            <p className="font-lux-display text-[1.4rem] italic text-lux-ivory">Who deserves this?</p>
+            <button type="button" onClick={() => setMode('view')} className="font-lux-label text-[12px] text-lux-taupe hover:text-lux-ivory">
               Back
             </button>
           </div>
-          <p className="mt-0.5 text-[12px] text-brk-text-smoke">Your Rolodex only. It arrives anonymously, like everything else here.</p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          <p className="mt-1 text-[12px] text-lux-taupe">Your Rolodex only. It arrives anonymously, like everything else here.</p>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
             {ROLODEX.map((who) => {
               const sent = sentTo.has(who);
               return (
@@ -478,15 +475,23 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
                     type="button"
                     onClick={() => send(who)}
                     disabled={sent}
-                    className="flex w-full items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-white/[0.08] disabled:cursor-default"
+                    className={`flex w-full items-center gap-3 border px-3.5 py-3 text-left text-sm transition-colors duration-300 disabled:cursor-default ${
+                      sent ? 'border-lux-champagne bg-lux-oxblood' : 'border-lux-line-soft hover:border-lux-line'
+                    }`}
                   >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-black text-white" style={{ background: sent ? 'var(--brk-cobalt-500)' : PINK }}>
-                      {sent ? <Check size={14} strokeWidth={3} /> : who.split(' ').map((w) => w[0]).slice(0, 2).join('')}
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border font-lux-display text-[13px] italic ${
+                        sent ? 'border-lux-champagne bg-lux-champagne text-lux-onyx' : 'border-lux-line text-lux-champagne'
+                      }`}
+                    >
+                      {sent ? <Check size={14} strokeWidth={1.5} /> : who.split(' ').map((w) => w[0]).slice(0, 2).join('')}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{who}</span>
-                    <span className="text-xs font-bold" style={{ color: sent ? COBALT : undefined }}>
-                      {sent ? 'Sent' : <Send size={14} className="text-brk-text-smoke" />}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate text-lux-ivory">{who}</span>
+                    {sent ? (
+                      <span className="font-lux-label text-[11px] text-lux-champagne">Sent</span>
+                    ) : (
+                      <Send size={14} strokeWidth={1.5} className="text-lux-taupe" />
+                    )}
                   </button>
                 </li>
               );
@@ -496,11 +501,13 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
       )}
 
       {mode === 'release' && (
-        <div className="mt-6 rounded-2xl border border-white/10 bg-black/25 p-4">
-          <p className="font-display text-base font-extrabold">Let it go?</p>
-          <p className="mt-1 text-[13px] text-brk-text-smoke">It leaves your vault for good. You’d have to steal it again, and {shown.from} may never show it twice.</p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <Button onClick={() => onRelease(shown.id)} icon={<Trash2 size={18} />} arrow={false}>
+        <div className="mt-7 border-l border-lux-garnet-light bg-lux-oxblood p-5">
+          <p className="font-lux-display text-[1.4rem] italic text-lux-ivory">Let it go?</p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-lux-taupe">
+            It leaves your vault for good. You’d have to steal it again, and {shown.from} may never show it twice.
+          </p>
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+            <Button onClick={() => onRelease(shown.id)} icon={<Trash2 size={17} strokeWidth={1.5} />} arrow={false}>
               Release it
             </Button>
             <Button variant="secondary" onClick={() => setMode('view')} arrow={false}>
@@ -510,8 +517,8 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
         </div>
       )}
 
-      <p className="mt-5 flex items-center gap-1.5 text-[11px] text-white/45">
-        <Lock size={12} /> Watermarked with your ID · {VIEWER_ID}
+      <p className="mt-6 flex items-center gap-1.5 font-lux-label text-[11px] text-lux-taupe">
+        <Lock size={12} strokeWidth={1.5} /> Watermarked with your ID · {VIEWER_ID}
       </p>
     </Popup>
   );

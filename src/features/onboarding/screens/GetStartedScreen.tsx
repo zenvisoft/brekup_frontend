@@ -10,7 +10,7 @@
 import React, { useRef } from 'react';
 import { AlertCircle, Lock, Sparkles } from 'lucide-react';
 import type { InviteCodeError } from '../types';
-import { Accent, Banner, BottomActions, Button, Checkbox, Field, ScreenTitle, StepHeader, Tag, TextInput, TextLink } from '../components/ui';
+import { Accent, Banner, BottomActions, Button, Checkbox, Field, FieldLabel, ScreenTitle, StepHeader, Tag, TextInput, TextLink } from '../components/lux';
 
 export type GetStartedPhase = 'details' | 'otp';
 export type GetStartedLoading = 'send-otp' | 'google' | 'apple' | 'verify-otp' | null;
@@ -116,19 +116,19 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
         <ScreenTitle
           title={
             <>
-              One tiny code. <Accent>then you're in.</Accent>
+              One tiny code, <Accent>then you're in</Accent>.
             </>
           }
           subtitle={
             <>
-              We texted a 6-digit code to <span className="text-brk-text-cream">{p.phone}</span>. Wrong number?{' '}
+              We texted a 6-digit code to <span className="text-lux-ivory">{p.phone}</span>. Wrong number?{' '}
               <TextLink onClick={p.onEditPhone}>Edit</TextLink>
             </>
           }
         />
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-brk-text-smoke">Enter code</legend>
-          <div className="grid grid-cols-6 gap-2">
+          <FieldLabel as="legend">Enter code</FieldLabel>
+          <div className="grid grid-cols-6 gap-3">
             {p.otp.map((d, i) => (
               <input
                 key={i}
@@ -143,18 +143,18 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
                 onKeyDown={(e) => {
                   if (e.key === 'Backspace' && !d && i > 0) otpRefs.current[i - 1]?.focus();
                 }}
-                className={`h-14 rounded-2xl border bg-brk-bg-booth text-center font-mono text-xl text-brk-text-cream outline-none transition focus:border-brk-cobalt-400 ${
-                  p.error ? 'border-brk-cherry-500' : 'border-brk-line-chrome'
+                className={`h-16 border-0 border-b bg-transparent text-center font-lux-display text-3xl text-lux-ivory caret-lux-champagne outline-none transition-colors focus:border-lux-champagne ${
+                  p.error ? 'border-lux-garnet-light' : d ? 'border-lux-champagne' : 'border-lux-line'
                 }`}
               />
             ))}
           </div>
           {p.error && (
-            <p role="alert" className="text-sm text-brk-cherry-400">
+            <p role="alert" className="text-[13px] text-lux-garnet-light">
               {p.error}
             </p>
           )}
-          <p className="text-sm text-brk-text-ash">
+          <p className="text-[13px] text-lux-taupe">
             {p.resendInSeconds > 0 ? (
               <>Didn't get it? Resend in 0:{String(p.resendInSeconds).padStart(2, '0')}</>
             ) : (
@@ -168,8 +168,8 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
           <Button onClick={p.onVerifyOtp} loading={p.loading === 'verify-otp'} disabled={!otpComplete}>
             Verify &amp; continue
           </Button>
-          <p className="flex items-center justify-center gap-1.5 text-xs text-brk-text-ash">
-            <Lock size={12} /> Your number stays private. We only use it to keep Brekup safe.
+          <p className="flex items-center justify-center gap-1.5 text-xs text-lux-taupe">
+            <Lock size={12} strokeWidth={1.5} /> Your number stays private. We only use it to keep Brekup safe.
           </p>
         </BottomActions>
       </>
@@ -190,7 +190,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
       />
 
       <form
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-7"
         onSubmit={(e) => {
           e.preventDefault();
           if (canSendCode) p.onSendCode();
@@ -214,28 +214,28 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
               autoComplete="off"
               spellCheck={false}
               invalid={!!p.inviteError}
-              className="pr-28 font-mono tracking-[0.12em]"
+              className="pr-28 font-lux-label !text-[17px] !tracking-[0.25em]"
             />
             {p.inviteAccepted && (
-              <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                <Tag tone="lime">
-                  <Sparkles size={12} /> Priority
+              <span className="absolute right-0 top-1/2 -translate-y-1/2">
+                <Tag tone="gold">
+                  <Sparkles size={11} strokeWidth={1.5} /> Priority
                 </Tag>
               </span>
             )}
           </div>
         </Field>
         {p.inviteAccepted?.invitedBy && (
-          <p className="-mt-4 text-sm text-brk-lime-300">{p.inviteAccepted.invitedBy} vouched for you.</p>
+          <p className="-mt-3 text-[13px] text-lux-champagne">{p.inviteAccepted.invitedBy} vouched for you.</p>
         )}
 
         <Checkbox id="consent" checked={p.consent} onChange={p.onConsentChange}>
           I'm 18 or older and I agree to the{' '}
-          <button type="button" onClick={(e) => { e.preventDefault(); p.onOpenTerms(); }} className="font-semibold text-brk-cobalt-300 underline underline-offset-2">
+          <button type="button" onClick={(e) => { e.preventDefault(); p.onOpenTerms(); }} className="text-lux-champagne underline decoration-lux-line underline-offset-4 hover:decoration-lux-champagne">
             Terms
           </button>{' '}
           and{' '}
-          <button type="button" onClick={(e) => { e.preventDefault(); p.onOpenPrivacy(); }} className="font-semibold text-brk-cobalt-300 underline underline-offset-2">
+          <button type="button" onClick={(e) => { e.preventDefault(); p.onOpenPrivacy(); }} className="text-lux-champagne underline decoration-lux-line underline-offset-4 hover:decoration-lux-champagne">
             Privacy Policy
           </button>
           .
@@ -251,8 +251,8 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
           </Button>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-brk-text-ash" aria-hidden="true">
-          <span className="h-px flex-1 bg-brk-line-chrome" /> or use your phone <span className="h-px flex-1 bg-brk-line-chrome" />
+        <div className="flex items-center gap-4 font-lux-label text-[12px] text-lux-taupe" aria-hidden="true">
+          <span className="h-px flex-1 bg-lux-line" /> or use your phone <span className="h-px flex-1 bg-lux-line" />
         </div>
 
         <Field label="Phone number" htmlFor="phone">
@@ -268,7 +268,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
         </Field>
 
         {p.error && (
-          <Banner tone="error" icon={<AlertCircle size={18} />}>
+          <Banner tone="error" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
             {p.error}
           </Banner>
         )}
@@ -278,7 +278,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
         <Button onClick={p.onSendCode} loading={p.loading === 'send-otp'} disabled={!canSendCode || busy}>
           Send my code
         </Button>
-        {missingHint && !busy && <p className="text-center text-xs text-brk-text-ash">{missingHint}</p>}
+        {missingHint && !busy && <p className="text-center text-xs text-lux-taupe">{missingHint}</p>}
       </BottomActions>
     </>
   );

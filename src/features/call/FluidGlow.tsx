@@ -23,6 +23,14 @@ interface Blob {
   opacity: number;
 }
 
+/** Luxury theme: champagne and garnet instead of cobalt and cherry, and quieter overall. */
+const luxBlobsFor = (moodColor: string): Blob[] => [
+  { color: moodColor, size: 380, stiffness: 0.06, damping: 0.8, ox: 0, oy: 0, opacity: 0.3 },
+  { color: 'var(--lux-champagne)', size: 460, stiffness: 0.025, damping: 0.86, ox: 70, oy: 50, opacity: 0.18 },
+  { color: 'var(--lux-garnet)', size: 420, stiffness: 0.018, damping: 0.88, ox: -80, oy: 40, opacity: 0.35 },
+  { color: moodColor, size: 300, stiffness: 0.012, damping: 0.9, ox: 20, oy: -70, opacity: 0.2 },
+];
+
 const blobsFor = (moodColor: string): Blob[] => [
   { color: moodColor, size: 380, stiffness: 0.06, damping: 0.8, ox: 0, oy: 0, opacity: 0.55 },
   { color: 'var(--brk-cobalt-500)', size: 460, stiffness: 0.025, damping: 0.86, ox: 70, oy: 50, opacity: 0.45 },
@@ -32,10 +40,10 @@ const blobsFor = (moodColor: string): Blob[] => [
 
 const IDLE_MS = 1200; // start fading after the pointer rests this long
 
-export const FluidGlow: React.FC<{ color: string; contained?: boolean }> = ({ color, contained = false }) => {
+export const FluidGlow: React.FC<{ color: string; contained?: boolean; lux?: boolean }> = ({ color, contained = false, lux = false }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const blobRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const blobs = blobsFor(color);
+  const blobs = lux ? luxBlobsFor(color) : blobsFor(color);
 
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -103,7 +111,7 @@ export const FluidGlow: React.FC<{ color: string; contained?: boolean }> = ({ co
     };
     // Blob settings only change with the mood colour.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [color, contained]);
+  }, [color, contained, lux]);
 
   return (
     <div

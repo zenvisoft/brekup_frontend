@@ -1,5 +1,5 @@
 /**
- * Report: a glass popup over a blurred call. Lets you blur both faces and mute the call while you
+ * Report (the safety popup): a popup over a blurred call. Luxury theme. Lets you blur both faces and mute the call while you
  * decide, pick what happened, add context, then report (ends the call) or just skip.
  * The partner never sees this panel or the report.
  *
@@ -9,8 +9,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { Flag, ScanFace, ShieldCheck, VolumeX, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Popup } from './Popup';
-import { Button } from '../onboarding/components/ui';
-import { PINK } from './Playground';
+import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 
 const REASONS = [
   'Harassment or hateful behavior',
@@ -45,23 +44,18 @@ const Toggle: React.FC<{ icon: LucideIcon; label: string; on: boolean; onChange:
     role="switch"
     aria-checked={on}
     onClick={() => onChange(!on)}
-    className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-white/[0.05]"
+    className="flex w-full items-center gap-3.5 py-3 text-left text-[14px] text-lux-ivory transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne"
   >
-    <Icon size={17} className="shrink-0 text-brk-text-smoke" />
+    <Icon size={17} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
     <span className="flex-1">{label}</span>
     <span
       aria-hidden="true"
-      className="relative h-6 w-11 shrink-0 rounded-full border border-white/15 transition-colors"
-      style={{ background: on ? PINK : 'rgba(255,255,255,0.12)' }}
+      className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-300 ${on ? 'border-lux-champagne bg-lux-champagne' : 'border-lux-line'}`}
     >
-      <span
-        className="absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-[left] duration-200"
-        style={{ left: on ? 'calc(100% - 20px)' : '2px' }}
-      />
+      <span className={`absolute top-[3px] h-4 w-4 rounded-full transition-all duration-300 ${on ? 'left-[22px] bg-lux-onyx' : 'left-[3px] bg-lux-taupe'}`} />
     </span>
   </button>
 );
-
 export const ReportDialog: React.FC<ReportDialogProps> = ({
   open,
   partnerName,
@@ -86,112 +80,108 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
   }, [open]);
 
   return (
-    <Popup open={open} onClose={onCancel} labelledBy={titleId} describedBy={descId}>
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <span
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/15"
-            style={{ background: `color-mix(in oklab, ${PINK} 22%, transparent)` }}
-          >
-            <ShieldCheck size={20} style={{ color: PINK }} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="font-display text-[1.6rem] font-extrabold leading-tight tracking-tight">
-              Safety comes first
-            </h2>
-            <p id={descId} className="mt-1 text-[13px] leading-snug text-brk-text-smoke">
-              Control what you see, or tell us what happened. {partnerName} won’t see this panel or your report.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Close"
-            className="-mr-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-brk-text-smoke transition-colors hover:bg-white/10 hover:text-brk-text-cream"
-          >
-            <X size={18} />
-          </button>
+    <Popup open={open} onClose={onCancel} labelledBy={titleId} describedBy={descId} lux className="p-6 sm:p-9">
+      {/* Header: one line of title, one line of reassurance. */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <Eyebrow>
+            <ShieldCheck size={13} strokeWidth={1.5} /> Private to you
+          </Eyebrow>
+          <h2 id={titleId} className="mt-3 font-lux-display text-[2rem] uppercase leading-none tracking-[-0.035em]">
+            Safety <Accent>first</Accent>
+          </h2>
         </div>
-
-        {/* Comfort note */}
-        <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 py-3 text-[13px] leading-snug">
-          <span className="font-display font-extrabold">Your comfort isn’t up for debate.</span>{' '}
-          <span className="text-brk-text-smoke">Faces and audio are only hidden on your device while you review. Your report stays confidential.</span>
-        </p>
-
-        {/* Protections */}
-        <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 p-1">
-          <Toggle icon={ScanFace} label="Blur both faces" on={blurFaces} onChange={onBlurFaces} />
-          <Toggle icon={VolumeX} label="Mute call audio" on={muteAudio} onChange={onMuteAudio} />
-        </div>
-
-        <form
-          className="mt-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (reason) onSubmit({ reason, context: context.trim() });
-          }}
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label="Close"
+          className="-mr-1 grid h-10 w-10 shrink-0 place-items-center border border-lux-line-soft text-lux-taupe transition-colors duration-300 hover:border-lux-champagne hover:text-lux-champagne"
         >
-          <fieldset>
-            <legend className="mb-2.5 text-sm font-bold">What would you like to report?</legend>
-            <div className="flex flex-col gap-2">
-              {REASONS.map((r) => {
-                const picked = reason === r;
-                return (
-                  <label
-                    key={r}
-                    className="flex cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-[13px] font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white/70"
-                    style={{
-                      borderColor: picked ? PINK : 'rgba(255,255,255,0.1)',
-                      background: picked ? `color-mix(in oklab, ${PINK} 14%, transparent)` : 'rgba(255,255,255,0.03)',
-                    }}
-                  >
-                    <input type="radio" name="reason" value={r} checked={picked} onChange={() => setReason(r)} className="sr-only" />
-                    <span
-                      aria-hidden="true"
-                      className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-2 transition-colors"
-                      style={{ borderColor: picked ? PINK : 'rgba(255,255,255,0.35)' }}
-                    >
-                      {picked && <span className="h-2 w-2 rounded-full" style={{ background: PINK }} />}
-                    </span>
-                    {r}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
+          <X size={17} strokeWidth={1.5} />
+        </button>
+      </div>
+      <p id={descId} className="mt-3 text-[14px] leading-relaxed text-lux-taupe">
+        {partnerName} won’t see this. While you decide, their face and sound are hidden on your device only.
+      </p>
 
-          <label className="mt-4 block">
-            <span className="text-xs font-semibold text-brk-text-smoke">Add context (optional)</span>
-            <textarea
-              value={context}
-              onChange={(e) => setContext(e.target.value)}
-              rows={2}
-              maxLength={500}
-              placeholder="Tell our safety team a little more…"
-              className="mt-1.5 block w-full resize-none rounded-2xl border border-white/10 bg-black/25 px-3.5 py-3 text-[13px] text-brk-text-cream placeholder:text-white/35 focus:border-white/30 focus:outline-none"
-            />
-          </label>
+      {/* Protections */}
+      <div className="mt-6 divide-y divide-lux-line-soft border-y border-lux-line-soft">
+        <Toggle icon={ScanFace} label="Blur both faces" on={blurFaces} onChange={onBlurFaces} />
+        <Toggle icon={VolumeX} label="Mute call audio" on={muteAudio} onChange={onMuteAudio} />
+      </div>
 
-          <div className="mt-4">
-            <Button type="submit" disabled={!reason} icon={<Flag size={18} />} arrow={false}>
-              Submit report & leave call
-            </Button>
+      <form
+        className="mt-7"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (reason) onSubmit({ reason, context: context.trim() });
+        }}
+      >
+        <fieldset>
+          <legend className="mb-3 font-lux-label text-[12px] text-lux-taupe">What would you like to report?</legend>
+          <div className="flex flex-col gap-2">
+            {REASONS.map((r) => {
+              const picked = reason === r;
+              return (
+                <label
+                  key={r}
+                  className={`flex cursor-pointer items-center gap-4 border px-4 py-3.5 text-[14px] transition-colors duration-300 has-[:focus-visible]:outline has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-lux-champagne ${
+                    picked ? 'border-lux-champagne bg-lux-oxblood text-lux-ivory' : 'border-lux-line-soft text-lux-ivory hover:border-lux-line'
+                  }`}
+                >
+                  <input type="radio" name="reason" value={r} checked={picked} onChange={() => setReason(r)} className="sr-only" />
+                  {/* Diamond radio */}
+                  <span aria-hidden="true" className="relative grid h-4 w-4 shrink-0 place-items-center">
+                    <span className={`absolute h-3 w-3 rotate-45 border transition-colors ${picked ? 'border-lux-champagne' : 'border-lux-taupe'}`} />
+                    {picked && <span className="h-1.5 w-1.5 rotate-45 bg-lux-champagne" />}
+                  </span>
+                  {r}
+                </label>
+              );
+            })}
           </div>
-        </form>
+        </fieldset>
 
-        <div className="mt-3 flex items-center justify-between text-[13px]">
-          <button type="button" onClick={onCancel} className="rounded-full px-2 py-1.5 -ml-2 text-brk-text-smoke transition-colors hover:text-brk-text-cream">
-            Cancel & return to call
-          </button>
-          <button type="button" onClick={onSkip} className="-mr-2 rounded-full px-2 py-1.5 font-semibold transition-opacity hover:opacity-80" style={{ color: PINK }}>
-            Just skip instead →
-          </button>
+        <label className="mt-6 block">
+          <span className="font-lux-label text-[12px] text-lux-taupe">Add context · optional</span>
+          <textarea
+            value={context}
+            onChange={(e) => setContext(e.target.value)}
+            rows={2}
+            maxLength={500}
+            placeholder="Tell our safety team a little more…"
+            className="mt-2 block w-full resize-none border-0 border-b border-lux-line bg-transparent px-0 py-2.5 text-[14px] text-lux-ivory caret-lux-champagne placeholder:text-lux-taupe placeholder:opacity-60 focus:border-lux-champagne focus:outline-none"
+          />
+        </label>
+
+        <div className="mt-7">
+          <Button type="submit" disabled={!reason} icon={<Flag size={17} strokeWidth={1.5} />} arrow={false}>
+            Submit report &amp; leave call
+          </Button>
         </div>
+      </form>
 
-        <p className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-snug text-white/45">
-          Reporting ends this call and alerts our safety team. Skipping simply moves you on, it doesn’t send a report.
-        </p>
+      {/* Stacked under the main button, full width, so neither wraps on a phone */}
+      <div className="mt-2 flex flex-col">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex h-11 w-full items-center justify-center font-lux-label text-[12px] text-lux-taupe transition-colors duration-300 hover:text-lux-ivory focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-lux-champagne"
+        >
+          Cancel &amp; return to call
+        </button>
+        <button
+          type="button"
+          onClick={onSkip}
+          className="flex h-11 w-full items-center justify-center font-lux-label text-[12px] text-lux-champagne transition-colors duration-300 hover:text-lux-champagne-soft focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-lux-champagne"
+        >
+          Just skip instead →
+        </button>
+      </div>
+
+      <p className="mt-4 border-t border-lux-line-soft pt-4 text-[12px] leading-relaxed text-lux-taupe">
+        Reporting ends this call and alerts our safety team. Skipping simply moves you on, it doesn’t send a report.
+      </p>
     </Popup>
   );
 };

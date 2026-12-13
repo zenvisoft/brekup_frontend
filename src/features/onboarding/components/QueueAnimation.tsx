@@ -1,116 +1,95 @@
 /**
- * Decorative "queue" loop for the waiting page.
- * Dark dots sit on a line. The front dot slides to the gate at the end, turns pink and pops away,
- * then every dot behind it hops forward one place and a new dot fades in at the back.
- * Purely visual: it doesn't reflect real queue data. Static when the user prefers reduced motion.
+ * Decorative "queue" loop for the waiting page, luxury theme.
+ * A row of small diamond outlines sits on a hairline. A soft band of champagne light sweeps slowly
+ * from left to right; each diamond catches the light as it passes (fills champagne, then fades back).
+ * When the light reaches the gate diamond at the end, a thin diamond ripple widens out and fades.
+ * Pure CSS, slow and linear (no bounce). Purely visual: it doesn't reflect real queue data.
+ * Static when the user prefers reduced motion.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 
-type DotState = 'queued' | 'exiting' | 'gone';
-interface Dot {
-  id: number;
-  state: DotState;
-  /** Cycle in which this dot appeared at the back (fades in instead of hopping). */
-  born: number;
-}
+const DIAMONDS = 6;
+/** Where the queue ends; the gate sits at the far right. */
+const LAST_PCT = 78;
+const pos = (i: number) => (i * LAST_PCT) / (DIAMONDS - 1);
 
-const SLOTS = 6;
-const FRONT_PCT = 80; // front of the line; the gate sits at 100%
-const DOT = 18; // px
+/** One full cycle. The light travels during the first SWEEP share of it, then the line rests. */
+const CYCLE_S = 5.6;
+const SWEEP = 0.72;
+/**
+ * Delay so a diamond at `pct`% glints as the light passes it. The band is a third of the track wide and
+ * moves linearly from -100% to 300% of its own width, so its centre runs from -1/6 to 7/6 of the track.
+ */
+const delayAt = (pct: number) => `${(((pct / 100 + 1 / 6) / (4 / 3)) * SWEEP * CYCLE_S).toFixed(2)}s`;
 
-const slotLeft = (i: number) => FRONT_PCT - i * (FRONT_PCT / (SLOTS - 1));
+const Diamond: React.FC<{ size: number; className?: string; style?: React.CSSProperties }> = ({ size, className = '', style }) => (
+  <span
+    className={`absolute top-1/2 block rotate-45 ${className}`}
+    style={{ width: size, height: size, marginTop: -size / 2, marginLeft: -size / 2, ...style }}
+  />
+);
 
-const EXIT_MS = 650; // slide to gate + turn pink
-const POP_MS = 320; // fade out at gate
-const REST_MS = 1000; // pause before the next dot leaves
+export const QueueAnimation: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <div className={`lux-queue relative h-16 w-full ${className}`} aria-hidden="true">
+    <style>{`
+      @keyframes luxSweep {
+        0% { transform: translateX(-100%); opacity: 0 }
+        6% { opacity: 1 }
+        ${SWEEP * 100 - 4}% { opacity: 1 }
+        ${SWEEP * 100}% { transform: translateX(300%); opacity: 0 }
+        100% { transform: translateX(300%); opacity: 0 }
+      }
+      @keyframes luxGlint {
+        0%, 100% { background-color: var(--lux-onyx); border-color: var(--lux-taupe); transform: rotate(45deg) scale(1) }
+        5% { background-color: var(--lux-champagne); border-color: var(--lux-champagne); transform: rotate(45deg) scale(1.25) }
+        22% { background-color: var(--lux-onyx); border-color: var(--lux-taupe); transform: rotate(45deg) scale(1) }
+      }
+      @keyframes luxRipple {
+        0% { transform: rotate(45deg) scale(1); opacity: 0 }
+        4% { opacity: 0.9 }
+        30% { transform: rotate(45deg) scale(2.4); opacity: 0 }
+        100% { transform: rotate(45deg) scale(2.4); opacity: 0 }
+      }
+      @keyframes luxGateCore {
+        0%, 100% { opacity: 0.55; transform: rotate(45deg) scale(0.85) }
+        6% { opacity: 1; transform: rotate(45deg) scale(1.1) }
+        30% { opacity: 0.55; transform: rotate(45deg) scale(0.85) }
+      }
+      @media (prefers-reduced-motion: reduce) { .lux-queue * { animation: none !important } }
+    `}</style>
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-export const QueueAnimation: React.FC<{ className?: string }> = ({ className = '' }) => {
-  const [dots, setDots] = useState<Dot[]>(() => Array.from({ length: SLOTS }, (_, i) => ({ id: i, state: 'queued', born: -1 })));
-  const [cycle, setCycle] = useState(0);
-  const nextId = useRef(SLOTS);
-  const cycleRef = useRef(0);
-
-  useEffect(() => {
-    if (prefersReducedMotion()) return;
-    const timers: number[] = [];
-    const run = () => {
-      setDots((d) => d.map((dot, i) => (i === 0 ? { ...dot, state: 'exiting' } : dot)));
-      timers.push(
-        window.setTimeout(() => setDots((d) => d.map((dot, i) => (i === 0 ? { ...dot, state: 'gone' } : dot))), EXIT_MS),
-        window.setTimeout(() => {
-          const next = ++cycleRef.current;
-          const id = nextId.current++;
-          setDots((d) => [...d.slice(1), { id, state: 'queued', born: next }]);
-          setCycle(next);
-        }, EXIT_MS + POP_MS)
-      );
-    };
-    const interval = window.setInterval(run, EXIT_MS + POP_MS + REST_MS);
-    timers.push(window.setTimeout(run, 600));
-    return () => {
-      window.clearInterval(interval);
-      timers.forEach(clearTimeout);
-    };
-  }, []);
-
-  return (
-    <div className={`relative h-16 w-full ${className}`} aria-hidden="true">
-      <style>{`
-        @keyframes brkQueueHop { 0% { transform: translateY(0) } 45% { transform: translateY(-18px) scaleY(1.08) } 80% { transform: translateY(0) scaleY(0.88) scaleX(1.1) } 100% { transform: translateY(0) } }
-        @keyframes brkQueueIn { from { opacity: 0; transform: scale(0.2) } to { opacity: 1; transform: scale(1) } }
-        @keyframes brkGatePulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brk-cherry-400) 45%, transparent) } 50% { box-shadow: 0 0 0 8px transparent } }
-      `}</style>
-
-      {/* Track */}
-      <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-brk-line-chrome" />
-
-      {/* Gate */}
+    {/* Hairline track, with the travelling band of light clipped to it */}
+    <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 overflow-hidden bg-lux-line">
       <div
-        className="absolute top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border-2 border-brk-cherry-400 bg-brk-bg-ink"
-        style={{ left: 'calc(100% - 36px)', animation: 'brkGatePulse 2s ease-in-out infinite' }}
-      >
-        <span className="h-2.5 w-2.5 rounded-full bg-brk-cherry-400" />
-      </div>
-
-      {dots.map((dot, i) => {
-        const atGate = dot.state !== 'queued';
-        const left = atGate ? `calc(100% - ${18 + DOT / 2}px)` : `calc(${slotLeft(i)}% - ${DOT / 2}px)`;
-        const isNew = dot.born === cycle && cycle > 0;
-        return (
-          <div
-            key={dot.id}
-            className="absolute top-1/2"
-            style={{
-              left,
-              marginTop: -DOT / 2,
-              width: DOT,
-              height: DOT,
-              transition: `left ${atGate ? EXIT_MS : 420}ms cubic-bezier(0.34, 1.4, 0.64, 1)`,
-            }}
-          >
-            <span
-              // Re-keyed each cycle so the hop replays for every dot that moved up.
-              key={`${dot.id}-${cycle}`}
-              className="block h-full w-full rounded-full"
-              style={{
-                backgroundColor: atGate ? 'var(--brk-cherry-400)' : 'var(--brk-neutral-600)',
-                boxShadow: atGate ? '0 0 14px var(--brk-cherry-500)' : 'inset 0 0 0 1.5px var(--brk-neutral-500)',
-                opacity: dot.state === 'gone' ? 0 : 1,
-                transform: dot.state === 'gone' ? 'scale(1.8)' : undefined,
-                transition: `background-color ${EXIT_MS}ms ease, box-shadow ${EXIT_MS}ms ease, opacity ${POP_MS}ms ease-out, transform ${POP_MS}ms ease-out`,
-                animation: isNew
-                  ? 'brkQueueIn 420ms ease-out both'
-                  : cycle > 0 && !atGate
-                  ? 'brkQueueHop 420ms cubic-bezier(0.34, 1.4, 0.64, 1)'
-                  : undefined,
-              }}
-            />
-          </div>
-        );
-      })}
+        className="absolute inset-y-0 left-0 w-1/3"
+        style={{
+          background: 'linear-gradient(90deg, transparent, var(--lux-champagne-soft), transparent)',
+          animation: `luxSweep ${CYCLE_S}s linear infinite`,
+        }}
+      />
     </div>
-  );
-};
+
+    {/* Queue */}
+    {Array.from({ length: DIAMONDS }).map((_, i) => (
+      <Diamond
+        key={i}
+        size={9}
+        className="border border-lux-taupe bg-lux-onyx"
+        style={{ left: `${pos(i) + 2}%`, animation: `luxGlint ${CYCLE_S}s ease-out ${delayAt(pos(i) + 2)} infinite` }}
+      />
+    ))}
+
+    {/* Gate: outline diamond with a breathing core and a ripple when the light arrives */}
+    <Diamond
+      size={22}
+      className="border border-lux-champagne"
+      style={{ left: 'calc(100% - 16px)', animation: `luxRipple ${CYCLE_S}s ease-out ${delayAt(97)} infinite` }}
+    />
+    <Diamond size={22} className="border border-lux-champagne bg-lux-onyx" style={{ left: 'calc(100% - 16px)' }} />
+    <Diamond
+      size={8}
+      className="bg-lux-champagne"
+      style={{ left: 'calc(100% - 16px)', animation: `luxGateCore ${CYCLE_S}s ease-out ${delayAt(97)} infinite` }}
+    />
+  </div>
+);

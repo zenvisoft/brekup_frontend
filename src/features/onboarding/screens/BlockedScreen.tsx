@@ -6,7 +6,7 @@
 import React from 'react';
 import { Ban, ShieldAlert } from 'lucide-react';
 import type { BlockReason } from '../types';
-import { BottomActions, Button, ScreenTitle, StatusIcon, StepHeader } from '../components/ui';
+import { BottomActions, Button, ScreenTitle, StatusIcon, StepHeader } from '../components/lux';
 
 export interface BlockedScreenProps {
   reason: 'underage' | BlockReason;
@@ -31,11 +31,11 @@ const COPY: Record<BlockedScreenProps['reason'], { title: string; body: string }
 export const BlockedScreen: React.FC<BlockedScreenProps> = ({ reason, onContactSupport }) => (
   <>
     <StepHeader />
-    <StatusIcon tone="cherry">{reason === 'underage' ? <ShieldAlert size={34} /> : <Ban size={34} />}</StatusIcon>
+    <StatusIcon tone="garnet">{reason === 'underage' ? <ShieldAlert size={30} strokeWidth={1.25} /> : <Ban size={30} strokeWidth={1.25} />}</StatusIcon>
     <ScreenTitle title={COPY[reason].title} subtitle={COPY[reason].body} />
     {reason !== 'underage' && (
       <BottomActions>
-        <p className="text-center text-sm text-brk-text-ash">Think this is a mistake?</p>
+        <p className="text-center text-sm text-lux-taupe">Think this is a mistake?</p>
         <Button variant="secondary" onClick={onContactSupport}>
           Contact support
         </Button>

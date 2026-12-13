@@ -1,38 +1,16 @@
 /**
- * Left half of the desktop split-screen: muted looping hero video (or palette shape art) + intro text.
- * Hidden below the `lg` breakpoint, where the flow stays single-column.
+ * Left half of the desktop split-screen: muted looping hero video, colour-graded warm and dark,
+ * with an editorial headline over it. Hidden below the `lg` breakpoint, where the flow stays single-column.
  */
 import React from 'react';
 import { Check } from 'lucide-react';
 import type { OnboardingStep } from '../types';
-import { APPLICATION_STEP_LABELS, ArtColor, ArtShape, HERO_CONTENT, PHASE_FOR_STEP, VIDEO_FOR_STEP } from '../heroContent';
-
-const BASE: Record<string, string> = {
-  cherry: 'bg-brk-cherry-500',
-  cobalt: 'bg-brk-cobalt-500',
-  ink: 'bg-brk-bg-vinyl',
-  lime: 'bg-brk-lime-300',
-  amber: 'bg-brk-amber-400',
-};
-
-const SHAPE_COLOR: Record<ArtColor, string> = {
-  cherry: 'bg-brk-cherry-500',
-  cobalt: 'bg-brk-cobalt-500',
-  lime: 'bg-brk-lime-300',
-  amber: 'bg-brk-amber-400',
-  cream: 'bg-brk-neutral-50',
-};
-
-const ACCENT: Record<string, string> = {
-  cherry: 'text-brk-cherry-400',
-  lime: 'text-brk-lime-300',
-  amber: 'text-brk-amber-400',
-  cobalt: 'text-brk-cobalt-300',
-};
+import { APPLICATION_STEP_LABELS, HERO_CONTENT, PHASE_FOR_STEP, VIDEO_FOR_STEP } from '../heroContent';
+import { Accent, Eyebrow, Seal } from './lux';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-/** With reduced motion on, the hero shows the clip's still poster instead of playing it. */
+/** With reduced motion on, the hero shows the clip's still frame instead of playing it. */
 function usePrefersReducedMotion() {
   const [reduce, setReduce] = React.useState(() => window.matchMedia?.(REDUCED_MOTION).matches ?? false);
   React.useEffect(() => {
@@ -52,94 +30,86 @@ const slowDown = (e: React.SyntheticEvent<HTMLVideoElement>) => {
   e.currentTarget.playbackRate = HERO_PLAYBACK_RATE;
 };
 
-const Shape: React.FC<{ s: ArtShape }> = ({ s }) => (
-  <div
-    className={`absolute ${SHAPE_COLOR[s.color]} ${
-      s.kind === 'circle' ? 'rounded-full' : s.kind === 'squircle' ? 'rounded-[22%]' : 'rounded-full'
-    } transition-all duration-700 ease-out`}
-    style={{
-      width: `${s.size}%`,
-      aspectRatio: s.kind === 'pill' ? '2.4 / 1' : '1 / 1',
-      left: `${s.x}%`,
-      top: `${s.y}%`,
-      transform: `rotate(${s.rotate ?? 0}deg)`,
-    }}
-  />
-);
+/**
+ * Muted, looping background clip graded to the theme: desaturated, a little more contrast,
+ * and an oxblood wash so bright footage reads as candle-lit rather than neon.
+ */
+export const GradedVideo: React.FC<{ src: string; alt: string; position?: string; className?: string }> = ({
+  src,
+  alt,
+  position,
+  className = '',
+}) => {
+  const reduceMotion = usePrefersReducedMotion();
+  return (
+    <div className={`absolute inset-0 overflow-hidden ${className}`}>
+      {/* Always muted, inline so iOS doesn't go fullscreen. With reduced motion the #t fragment parks it on an early frame. */}
+      <video
+        key={`${src}-${reduceMotion}`}
+        src={reduceMotion ? `${src}#t=0.5` : src}
+        autoPlay={!reduceMotion}
+        muted
+        loop
+        playsInline
+        preload={reduceMotion ? 'metadata' : 'auto'}
+        disablePictureInPicture
+        onLoadedMetadata={slowDown}
+        aria-label={alt}
+        className="h-full w-full scale-[1.03] object-cover animate-[brkFadeIn_600ms_ease-out]"
+        style={{ objectPosition: position, filter: 'saturate(0.55) contrast(1.08) brightness(0.8)' }}
+      />
+      <div className="absolute inset-0 bg-lux-oxblood mix-blend-multiply opacity-70" />
+    </div>
+  );
+};
 
 export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
   const phase = PHASE_FOR_STEP[step];
   const c = HERO_CONTENT[phase];
   const video = VIDEO_FOR_STEP[step];
   const appIdx = APPLICATION_STEP_LABELS.findIndex((s) => s.step === step);
-  const reduceMotion = usePrefersReducedMotion();
 
   return (
-    <aside className="relative hidden h-dvh overflow-hidden lg:sticky lg:top-0 lg:flex lg:flex-col" aria-label="About Brekup">
-      {/* Hero video / art */}
-      <div className={`absolute inset-0 transition-colors duration-700 ${BASE[c.base]}`}>
-        {video ? (
-          // Background clip: always muted (no sound wanted), inline so iOS doesn't go fullscreen.
-          // With reduced motion it doesn't play; the #t fragment parks it on an early frame instead.
-          <video
-            key={`${video.src}-${reduceMotion}`}
-            src={reduceMotion ? `${video.src}#t=0.5` : video.src}
-            autoPlay={!reduceMotion}
-            muted
-            loop
-            playsInline
-            preload={reduceMotion ? 'metadata' : 'auto'}
-            disablePictureInPicture
-            onLoadedMetadata={slowDown}
-            aria-label={video.alt}
-            className="h-full w-full object-cover animate-[brkFadeIn_400ms_ease-out]"
-            style={{ objectPosition: video.position }}
-          />
-        ) : (
-          <div className="absolute inset-x-0 top-0 h-[62%]">
-            {c.art.map((s, i) => (
-              <Shape key={`${phase}-${i}`} s={s} />
-            ))}
-          </div>
-        )}
-        {/* Light top fade so the white logo stays readable on bright footage */}
-        <div
-          className="absolute inset-x-0 top-0 h-40"
-          style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--brk-bg-ink) 55%, transparent), transparent)' }}
-        />
-        {/* Scrim so the intro text stays readable over any video */}
-        <div
-          className="absolute inset-x-0 bottom-0 h-[70%]"
-          style={{
-            background:
-              'linear-gradient(to top, var(--brk-bg-ink) 45%, color-mix(in srgb, var(--brk-bg-ink) 70%, transparent) 72%, transparent 100%)',
-          }}
-        />
-      </div>
+    <aside className="relative hidden h-dvh overflow-hidden bg-lux-oxblood lg:sticky lg:top-0 lg:flex lg:flex-col" aria-label="About Brekup">
+      {video ? (
+        <GradedVideo src={video.src} alt={video.alt} position={video.position} />
+      ) : (
+        <div className="absolute inset-x-0 top-[18%] flex justify-center">
+          <Seal className="h-56 w-56 opacity-80" />
+        </div>
+      )}
+
+      {/* Fades: top for the logo, bottom so the headline sits on near-black */}
+      <div
+        className="absolute inset-x-0 top-0 h-48"
+        style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--lux-onyx) 70%, transparent), transparent)' }}
+      />
+      <div
+        className="absolute inset-x-0 bottom-0 h-[72%]"
+        style={{
+          background:
+            'linear-gradient(to top, var(--lux-onyx) 38%, color-mix(in srgb, var(--lux-onyx) 75%, transparent) 68%, transparent 100%)',
+        }}
+      />
 
       {/* Top bar */}
       <div className="relative z-10 flex items-center justify-between p-10 xl:p-14">
-        {/* White wordmark; the soft shadow keeps it legible on bright photos. */}
-        <img
-          src="/onboarding/Logo.png"
-          alt="Brekup"
-          width={1221}
-          height={306}
-          className="h-9 w-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] xl:h-10"
-        />
+        <img src="/onboarding/Logo.png" alt="Brekup" width={1221} height={306} className="h-8 w-auto xl:h-9" />
+        <span className="font-lux-label text-[12px] text-lux-champagne">Verified members · 18+</span>
       </div>
 
       {/* Intro text */}
-      <div className="relative z-10 mt-auto flex flex-col gap-5 p-10 xl:p-14">
-        <h2 className="max-w-xl font-display text-5xl font-extrabold leading-[1.02] tracking-tight text-brk-text-cream xl:text-6xl">
+      <div className="relative z-10 mt-auto flex flex-col gap-6 p-10 xl:p-14">
+        <Eyebrow>{c.eyebrow}</Eyebrow>
+        <h2 className="max-w-2xl font-lux-display text-[3.4rem] uppercase leading-[0.95] tracking-[-0.04em] text-lux-ivory xl:text-[4.4rem]">
           {c.headline[0]}
-          <span className={`font-editorial-serif font-normal italic ${ACCENT[c.accent]}`}>{c.headline[1]}</span>
+          <Accent>{c.headline[1]}</Accent>
           {c.headline[2]}
         </h2>
-        <p className="max-w-md text-base leading-relaxed text-brk-text-smoke">{c.body}</p>
+        <p className="max-w-md text-[15px] leading-relaxed text-lux-taupe">{c.body}</p>
 
         {phase === 'apply' && (
-          <ol className="mt-4 flex flex-wrap gap-x-4 gap-y-2 xl:gap-x-5" aria-label="Application steps">
+          <ol className="mt-6 grid grid-cols-5 border-t border-lux-line pt-5" aria-label="Application steps">
             {APPLICATION_STEP_LABELS.map((s, i) => {
               const done = i < appIdx;
               const current = i === appIdx;
@@ -147,22 +117,15 @@ export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
                 <li
                   key={s.step}
                   aria-current={current ? 'step' : undefined}
-                  className={`flex items-center gap-2 whitespace-nowrap text-sm ${
-                    current ? 'text-brk-text-cream' : done ? 'text-brk-text-smoke' : 'text-brk-text-ash'
+                  className={`flex flex-col gap-2 pr-3 transition-colors duration-500 ${
+                    current ? 'text-lux-ivory' : done ? 'text-lux-champagne' : 'text-lux-taupe'
                   }`}
                 >
-                  <span
-                    className={`grid h-5 w-5 place-items-center rounded-full font-mono text-[10px] font-bold ${
-                      done
-                        ? 'bg-brk-lime-300 text-brk-lime-950'
-                        : current
-                        ? 'bg-brk-cherry-500 text-brk-cherry-950'
-                        : 'border border-brk-line-chrome'
-                    }`}
-                  >
-                    {done ? <Check size={11} strokeWidth={3} /> : i + 1}
+                  <span className="flex h-5 items-center font-lux-display text-lg italic">
+                    {done ? <Check size={15} strokeWidth={1.5} /> : String(i + 1).padStart(2, '0')}
                   </span>
-                  {s.label}
+                  <span className="font-lux-label text-[12px] leading-snug">{s.label}</span>
+                  {current && <span className="h-px w-6 bg-lux-garnet-light" aria-hidden="true" />}
                 </li>
               );
             })}

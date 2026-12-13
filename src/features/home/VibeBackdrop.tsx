@@ -54,8 +54,52 @@ const Photo: React.FC<{ scene: number; className?: string; style?: React.CSSProp
  * arrives as separate red and cyan copies that snap together (RGB split), plus a few horizontal slices
  * jumping sideways. Once settled it is just the plain photo again.
  */
-export const VibeBackdrop: React.FC<{ value: number; opacity?: number }> = ({ value, opacity = 0.4 }) => {
+export const VibeBackdrop: React.FC<{ value: number; opacity?: number; variant?: 'classic' | 'lux' }> = ({
+  value,
+  opacity = 0.4,
+  variant = 'classic',
+}) => {
   const scene = sceneFor(value);
+  if (variant === 'lux') return <LuxVibeBackdrop scene={scene} />;
+  return <GlitchVibeBackdrop scene={scene} opacity={opacity} />;
+};
+
+/**
+ * Luxury theme: the photos are colour-graded like the onboarding hero (desaturated, darker, oxblood wash)
+ * and change with a slow crossfade. The current photo also drifts in from a slight zoom.
+ */
+const LuxVibeBackdrop: React.FC<{ scene: number }> = ({ scene }) => (
+  <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden bg-lux-onyx">
+    {SCENES.map((s, i) => (
+      <Photo
+        key={s.src}
+        scene={i}
+        className="motion-reduce:!transition-none"
+        style={{
+          opacity: i === scene ? 0.62 : 0,
+          transform: i === scene ? 'scale(1)' : 'scale(1.06)',
+          filter: 'saturate(0.5) contrast(1.08) brightness(0.8)',
+          transition: 'opacity 1400ms ease-in-out, transform 9000ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      />
+    ))}
+    <div className="absolute inset-0 bg-lux-oxblood opacity-60 mix-blend-multiply" />
+    {/* Fade at the top for the nav, and a soft onyx scrim from the bottom */}
+    <div
+      className="absolute inset-x-0 top-0 h-48"
+      style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--lux-onyx) 75%, transparent), transparent)' }}
+    />
+    <div
+      className="absolute inset-x-0 bottom-0 h-[70%]"
+      style={{
+        background:
+          'linear-gradient(to top, color-mix(in srgb, var(--lux-onyx) 70%, transparent) 0%, color-mix(in srgb, var(--lux-onyx) 35%, transparent) 50%, transparent 100%)',
+      }}
+    />
+  </div>
+);
+
+const GlitchVibeBackdrop: React.FC<{ scene: number; opacity: number }> = ({ scene, opacity }) => {
   const [shown, setShown] = useState(scene);
   const [prev, setPrev] = useState<number | null>(null);
   const [glitch, setGlitch] = useState(0); // bumps on every change, restarts the animation

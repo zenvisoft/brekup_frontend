@@ -8,17 +8,13 @@
  * their card over; if they picked Move on, their card flips over greyed out with a broken heart. Both
  * results offer the same next steps; after a breakup either one goes via the Breakup Certificate. Picking Move on, letting the clock run out, Escape or a click outside all resolve
  * as "no".
+ *
+ * Luxury theme: framed portrait cards, a champagne diamond emblem between them, hairline choice cards.
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { BookmarkPlus, DoorOpen, Hand, Heart, HeartCrack, Lock, PhoneOff, Shuffle, X } from 'lucide-react';
-import { Button } from '../onboarding/components/ui';
+import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 import { Popup } from './Popup';
-import { NEO_CSS } from './neo';
-import { PINK } from './Playground';
-
-const COBALT = 'var(--brk-cobalt-400)';
-const INK = 'var(--brk-bg-ink)';
-const CREAM = '#FFF6E8';
 const WINDOW = 5; // seconds
 // TODO: temporarily paused while the popup is being designed. Set to false to bring the 5-second clock back.
 const TIMER_PAUSED = true;
@@ -46,68 +42,64 @@ export interface KeepInTouchProps {
   onDismiss?: () => void;
 }
 
+const EASE = 'cubic-bezier(0.22,1,0.36,1)';
+
 const KIT_CSS = `
-  @keyframes brkKitBob { 0%, 100% { transform: translateY(0) rotate(0) } 50% { transform: translateY(-8px) rotate(2deg) } }
-  @keyframes brkKitBeat { 0%, 100% { transform: translate(-50%, -50%) rotate(-8deg) scale(1) } 15% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.18) } 30% { transform: translate(-50%, -50%) rotate(-8deg) scale(0.96) } 45% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.1) } }
-  @keyframes brkKitPop { 0% { transform: translate(-50%, -50%) rotate(-8deg) scale(0.4) } 60% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.35) } 100% { transform: translate(-50%, -50%) rotate(-8deg) scale(1) } }
-  @keyframes brkKitQ { 0%, 100% { transform: rotate(-10deg) } 50% { transform: rotate(10deg) } }
-  @keyframes brkKitSpin { to { transform: rotate(360deg) } }
-  @keyframes brkKitDot { 0%, 80%, 100% { opacity: 0.25 } 40% { opacity: 1 } }
-  @keyframes brkKitUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
-  .brk-kit-bob { animation: brkKitBob 1.6s ease-in-out infinite }
-  .brk-kit-q { display: inline-block; animation: brkKitQ 1.2s ease-in-out infinite }
-  .brk-kit-beat { animation: brkKitBeat 1.1s ease-in-out infinite }
-  .brk-kit-pop { animation: brkKitPop 520ms cubic-bezier(0.34,1.56,0.64,1) 350ms both }
-  .brk-kit-spin { animation: brkKitSpin 3s linear infinite }
-  .brk-kit-dot { animation: brkKitDot 1.2s ease-in-out infinite }
-  .brk-kit-up { animation: brkKitUp 450ms cubic-bezier(0.22,1,0.36,1) both }
-  @media (prefers-reduced-motion: reduce) { .brk-kit-bob, .brk-kit-q, .brk-kit-beat, .brk-kit-pop, .brk-kit-spin, .brk-kit-dot, .brk-kit-up { animation: none } }
+  @keyframes luxKitFloat { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+  @keyframes luxKitBreathe { 0%, 100% { transform: translate(-50%, -50%) rotate(45deg) scale(1) } 50% { transform: translate(-50%, -50%) rotate(45deg) scale(1.08) } }
+  @keyframes luxKitTurn { to { transform: translate(-50%, -50%) rotate(405deg) } }
+  @keyframes luxKitIn { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scale(0.6) } 100% { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(1) } }
+  @keyframes luxKitDot { 0%, 80%, 100% { opacity: 0.25 } 40% { opacity: 1 } }
+  @keyframes luxKitUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+  .lux-kit-float { animation: luxKitFloat 3.2s ease-in-out infinite }
+  .lux-kit-breathe { animation: luxKitBreathe 2.4s ease-in-out infinite }
+  .lux-kit-turn { animation: luxKitTurn 9s linear infinite }
+  .lux-kit-in { animation: luxKitIn 700ms ${EASE} 300ms both }
+  .lux-kit-dot { animation: luxKitDot 1.4s ease-in-out infinite }
+  .lux-kit-up { animation: luxKitUp 600ms ${EASE} both }
+  @media (prefers-reduced-motion: reduce) { .lux-kit-float, .lux-kit-breathe, .lux-kit-turn, .lux-kit-in, .lux-kit-dot, .lux-kit-up { animation: none } }
 `;
 
-/** One tilted polaroid-style avatar card. Face down (a "?" back, gently bobbing) while `hidden`; flips over when revealed. */
-const AvatarCard: React.FC<{ name: string; photo?: string; pop: string; tilt: number; hidden?: boolean; faded?: boolean }> = ({
+/** A framed portrait card. Face down (a "?" back, gently floating) while `hidden`; turns over when revealed. */
+const AvatarCard: React.FC<{ name: string; photo?: string; tilt: number; hidden?: boolean; faded?: boolean }> = ({
   name,
   photo,
-  pop,
   tilt,
   hidden = false,
   faded = false,
 }) => {
   const [ok, setOk] = useState(Boolean(photo));
-  const shell = 'rounded-2xl border-[3px] p-2 pb-2.5 [backface-visibility:hidden]';
-  const look = { borderColor: INK, background: CREAM, color: INK, boxShadow: `6px 6px 0 0 ${pop}` };
+  const shell = 'border border-lux-line bg-lux-surface p-2.5 pb-3 shadow-[0_30px_50px_-20px_rgba(0,0,0,0.9)] [backface-visibility:hidden]';
   return (
-    <div className="w-[120px] shrink-0 [perspective:900px] sm:w-[140px]" style={{ transform: `rotate(${tilt}deg)` }}>
-      <div className={hidden ? 'brk-kit-bob' : ''}>
+    <div className="w-[124px] shrink-0 [perspective:900px] sm:w-[148px]" style={{ transform: `rotate(${tilt}deg)` }}>
+      <div className={hidden ? 'lux-kit-float' : ''}>
         <div
           className="relative [transform-style:preserve-3d]"
-          style={{ transform: hidden ? 'rotateY(180deg)' : 'none', transition: 'transform 700ms cubic-bezier(0.34,1.56,0.64,1)' }}
+          style={{ transform: hidden ? 'rotateY(180deg)' : 'none', transition: `transform 900ms ${EASE}` }}
         >
           {/* Front: photo + name */}
-          <figure className={shell} style={{ ...look, filter: faded ? 'grayscale(1) brightness(0.85)' : undefined, transition: 'filter 600ms ease' }}>
-            <div className="aspect-square overflow-hidden rounded-xl border-[3px]" style={{ borderColor: INK }}>
+          <figure className={shell} style={{ filter: faded ? 'grayscale(1) brightness(0.7)' : undefined, transition: 'filter 700ms ease' }}>
+            <div className="relative aspect-[4/5] overflow-hidden">
               {ok ? (
-                <img src={photo} alt="" className="h-full w-full object-cover" onError={() => setOk(false)} />
+                <img src={photo} alt="" className="h-full w-full object-cover" style={{ filter: 'saturate(0.65) contrast(1.05)' }} onError={() => setOk(false)} />
               ) : (
-                <div
-                  className="grid h-full w-full place-items-center font-display text-3xl font-black text-white"
-                  style={{ background: `linear-gradient(135deg, ${PINK}, ${COBALT})` }}
-                >
-                  {name.slice(0, 2).toUpperCase()}
+                <div className="grid h-full w-full place-items-center bg-lux-oxblood font-lux-display text-3xl italic text-lux-champagne">
+                  {name.slice(0, 2)}
                 </div>
               )}
+              <div className="pointer-events-none absolute inset-1.5 border border-lux-line" />
             </div>
-            <figcaption className="mt-2 truncate text-center font-display text-[15px] font-black">{name}</figcaption>
+            <figcaption className="mt-2.5 truncate text-center font-lux-display text-[17px] italic text-lux-ivory">{name}</figcaption>
           </figure>
           {/* Back: still deciding */}
-          <div className={`${shell} absolute inset-0 flex flex-col`} style={{ ...look, transform: 'rotateY(180deg)' }}>
-            <div
-              className="grid flex-1 place-items-center rounded-xl border-[3px] font-display text-5xl font-black text-white"
-              style={{ borderColor: INK, background: `repeating-linear-gradient(135deg, ${PINK} 0 12px, color-mix(in oklab, ${PINK} 78%, #000) 12px 24px)` }}
-            >
-              <span className="brk-kit-q">?</span>
+          <div className={`${shell} absolute inset-0 flex flex-col`} style={{ transform: 'rotateY(180deg)' }}>
+            <div className="relative grid flex-1 place-items-center overflow-hidden bg-lux-oxblood">
+              <div className="pointer-events-none absolute inset-1.5 border border-lux-line" />
+              <div className="pointer-events-none absolute inset-3 border border-lux-line-soft" />
+              <div className="pointer-events-none absolute h-[46%] rotate-45 border border-lux-line" style={{ aspectRatio: '1 / 1' }} />
+              <span className="relative font-lux-display text-4xl italic text-lux-champagne">?</span>
             </div>
-            <div className="mt-2 truncate text-center font-display text-[15px] font-black">{name}</div>
+            <div className="mt-2.5 truncate text-center font-lux-display text-[17px] italic text-lux-ivory">{name}</div>
           </div>
         </div>
       </div>
@@ -118,54 +110,65 @@ const AvatarCard: React.FC<{ name: string; photo?: string; pop: string; tilt: nu
 /** deciding → (Keep) waiting for them → matched, or brokeup if they picked Move on. Your own Move on leaves via onMoveOn. */
 type Phase = 'deciding' | 'waiting' | 'matched' | 'brokeup';
 
-/** Draining ring with the seconds left in the middle. */
+/** Thin draining champagne ring with the seconds left in the middle. */
 const Countdown: React.FC<{ left: number; running: boolean }> = ({ left, running }) => {
-  const r = 26;
+  const r = 28;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative grid h-20 w-20 shrink-0 place-items-center" role="timer" aria-label={`${left} seconds left`}>
+    <div className="relative grid h-14 w-14 shrink-0 place-items-center sm:h-20 sm:w-20" role="timer" aria-label={`${left} seconds left`}>
       <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="5" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--lux-line-soft)" strokeWidth="1" />
         <circle
           cx="32"
           cy="32"
           r={r}
           fill="none"
-          stroke={PINK}
-          strokeWidth="5"
-          strokeLinecap="round"
+          stroke="var(--lux-champagne)"
+          strokeWidth="1.5"
           strokeDasharray={c}
           style={{ strokeDashoffset: running ? c : 0, transition: running ? `stroke-dashoffset ${WINDOW}s linear` : 'none' }}
         />
       </svg>
-      <span className="font-display text-3xl font-black tabular-nums">{left}</span>
+      <span className="font-lux-display text-[1.5rem] italic leading-none tabular-nums text-lux-ivory sm:text-[2rem]">{left}</span>
     </div>
   );
 };
 
-/** A big cream neobrutal choice card. */
-const Choice: React.FC<{ icon: React.ElementType; title: string; note: string; pop: string; fill?: string; onClick: () => void }> = ({
+/**
+ * A choice. Phones: a compact row (icon, title and note, arrow) so both choices fit on screen.
+ * From sm up: a tall hairline card. `primary` gets the champagne edge.
+ */
+const Choice: React.FC<{ icon: React.ElementType; title: string; note: string; primary?: boolean; onClick: () => void }> = ({
   icon: Icon,
   title,
   note,
-  pop,
-  fill = CREAM,
+  primary = false,
   onClick,
 }) => (
   <button
     type="button"
     onClick={onClick}
-    className="brk-neo brk-neo-press flex flex-col items-start gap-4 rounded-3xl border-[3px] p-6 text-left sm:p-7"
-    style={{ borderColor: INK, background: fill, color: INK, ['--pop' as string]: pop } as React.CSSProperties}
+    className={`group relative flex items-center gap-4 border p-4 text-left transition-colors duration-500 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-lux-champagne sm:flex-col sm:items-start sm:gap-5 sm:p-8 ${
+      primary ? "border-lux-champagne bg-[color-mix(in_srgb,var(--lux-oxblood)_55%,transparent)] hover:bg-lux-oxblood sm:bg-transparent" : "border-lux-line-soft hover:border-lux-line hover:bg-lux-surface"
+    }`}
   >
-    <span className="grid h-14 w-14 place-items-center rounded-2xl border-[3px] text-white" style={{ borderColor: INK, background: pop }}>
-      <Icon size={24} strokeWidth={2.75} />
+    <span aria-hidden="true" className="pointer-events-none absolute inset-2 hidden border border-lux-line-soft sm:block" />
+    {/* Icon in a diamond */}
+    <span className="relative grid h-11 w-11 shrink-0 place-items-center sm:h-12 sm:w-12">
+      <span className={`absolute h-8 w-8 rotate-45 border sm:h-9 sm:w-9 ${primary ? "border-lux-champagne" : "border-lux-taupe"}`} />
+      <Icon size={17} strokeWidth={1.5} className={`relative ${primary ? "text-lux-champagne" : "text-lux-taupe"}`} />
     </span>
-    <span className="font-display text-2xl font-black leading-tight sm:text-[1.7rem]">{title}</span>
-    <span className="text-[14px] font-semibold leading-snug opacity-70">{note}</span>
+    <span className="min-w-0 flex-1 sm:flex-none">
+      <span className="block font-lux-display text-[1.4rem] italic leading-tight text-lux-ivory sm:text-[2.2rem] sm:leading-none">{title}</span>
+      <span className="mt-1 block text-[13px] leading-snug text-lux-taupe sm:mt-5 sm:text-[14px] sm:leading-relaxed">{note}</span>
+    </span>
+    <span aria-hidden="true" className={`shrink-0 text-lg sm:hidden ${primary ? "text-lux-champagne" : "text-lux-taupe"}`}>→</span>
+    <span className={`mt-auto hidden items-center gap-2 font-lux-label text-[12px] sm:flex ${primary ? "text-lux-champagne" : "text-lux-taupe group-hover:text-lux-ivory"}`}>
+      Choose
+      <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+    </span>
   </button>
 );
-
 export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds, onMoveOn, onContinue, onDismiss, partnerPhoto, youPhoto, then = 'next' }) => {
   const titleId = useId();
   const descId = useId();
@@ -210,8 +213,16 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
   }, [open, phase]);
 
   return (
-    <Popup open={open} onClose={phase === 'matched' ? () => onContinue(then) : phase === 'brokeup' ? () => onMoveOn(then) : () => onMoveOn()} labelledBy={titleId} describedBy={descId} width={860} className="p-7 sm:p-12">
-      <style>{NEO_CSS + KIT_CSS}</style>
+    <Popup
+      open={open}
+      onClose={phase === 'matched' ? () => onContinue(then) : phase === 'brokeup' ? () => onMoveOn(then) : () => onMoveOn()}
+      labelledBy={titleId}
+      describedBy={descId}
+      width={860}
+      lux
+      className="p-6 sm:p-14"
+    >
+      <style>{KIT_CSS}</style>
 
       {/* TODO: temporary close button, until the flow settles. */}
       {onDismiss && (
@@ -219,88 +230,94 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
           type="button"
           onClick={onDismiss}
           aria-label="Close"
-          className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-white/[0.06] text-brk-text-smoke transition-colors hover:border-white/35 hover:bg-white/[0.12] hover:text-brk-text-cream"
+          className="absolute right-5 top-5 z-10 grid h-10 w-10 place-items-center border border-lux-line-soft text-lux-taupe transition-colors duration-300 hover:border-lux-champagne hover:text-lux-champagne"
         >
-          <X size={18} />
+          <X size={17} strokeWidth={1.5} />
         </button>
       )}
 
       {phase !== 'deciding' ? (
-        <div className="flex flex-col items-center py-4 text-center">
-          {/* You + them, side by side. Their card stays face down until they choose. */}
-          <div className="relative flex items-center justify-center" aria-hidden="true">
-            <AvatarCard name="You" photo={youPhoto} pop={COBALT} tilt={-7} />
-            <div className="-ml-4">
-              <AvatarCard name={partner} photo={partnerPhoto} pop={PINK} tilt={6} hidden={phase === 'waiting'} faded={phase === 'brokeup'} />
+        <div className="flex flex-col items-center py-2 text-center">
+          {/* You + them, side by side. Their card stays face down until they choose.
+              Phones: extra room on top so the photos clear the close button. */}
+          <div className="relative mt-10 flex items-center justify-center sm:mt-0" aria-hidden="true">
+            <AvatarCard name="You" photo={youPhoto} tilt={-4} />
+            <div className="-ml-3">
+              <AvatarCard name={partner} photo={partnerPhoto} tilt={4} hidden={phase === 'waiting'} faded={phase === 'brokeup'} />
             </div>
+            {/* Emblem between the cards: a diamond with a heart. While waiting a thin outline turns around it. */}
             {phase === 'waiting' && (
-              <span className="pointer-events-none absolute left-1/2 top-1/2 -ml-9 -mt-9 h-[72px] w-[72px]">
-                <span className="brk-kit-spin block h-full w-full rounded-full border-[3px] border-dashed border-white/80" />
-              </span>
+              <span className="lux-kit-turn pointer-events-none absolute left-1/2 top-1/2 h-[74px] w-[74px] border border-dashed border-lux-champagne" style={{ transform: 'translate(-50%, -50%) rotate(45deg)' }} />
             )}
             <span
               key={phase}
-              className={`absolute left-1/2 top-1/2 grid h-12 w-12 place-items-center rounded-full border-[3px] text-white ${phase === 'waiting' ? 'brk-kit-beat' : 'brk-kit-pop'}`}
-              style={{ borderColor: INK, background: phase === 'brokeup' ? COBALT : PINK, boxShadow: `3px 3px 0 0 ${INK}`, transform: 'translate(-50%, -50%) rotate(-8deg)' }}
-            >
-              {phase === 'brokeup' ? <HeartCrack size={20} strokeWidth={3} /> : <Heart size={20} strokeWidth={3} fill="currentColor" />}
+              className={`absolute left-1/2 top-1/2 h-[52px] w-[52px] border bg-lux-onyx ${phase === 'waiting' ? 'lux-kit-breathe' : 'lux-kit-in'} ${
+                phase === 'brokeup' ? 'border-lux-taupe' : 'border-lux-champagne'
+              }`}
+              style={{ transform: 'translate(-50%, -50%) rotate(45deg)' }}
+            />
+            <span className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${phase === 'brokeup' ? 'text-lux-taupe' : 'text-lux-champagne'}`}>
+              {phase === 'brokeup' ? <HeartCrack size={19} strokeWidth={1.5} /> : <Heart size={19} strokeWidth={1.5} fill={phase === 'matched' ? 'currentColor' : 'none'} />}
             </span>
           </div>
 
           {phase === 'waiting' ? (
             <div key="waiting" className="flex flex-col items-center" aria-live="polite">
-              <h2 id={titleId} className="mt-10 font-display text-[2.4rem] font-extrabold leading-[1.02] tracking-tight sm:text-[3.4rem]">
+              <Eyebrow centered className="mt-12">Sealed and secret</Eyebrow>
+              <h2 id={titleId} className="mt-4 font-lux-display text-[2.3rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.3rem]">
                 Your vote’s in.
                 <br />
-                <span style={{ color: PINK }}>
+                <Accent>
                   Waiting on {partner}
-                  <span className="brk-kit-dot">.</span>
-                  <span className="brk-kit-dot" style={{ animationDelay: '150ms' }}>
+                  <span className="lux-kit-dot">.</span>
+                  <span className="lux-kit-dot" style={{ animationDelay: '150ms' }}>
                     .
                   </span>
-                  <span className="brk-kit-dot" style={{ animationDelay: '300ms' }}>
+                  <span className="lux-kit-dot" style={{ animationDelay: '300ms' }}>
                     .
                   </span>
-                </span>
+                </Accent>
               </h2>
-              <p id={descId} className="mt-4 max-w-sm text-[15px] leading-relaxed text-brk-text-smoke">
-                Sealed and secret. If they tap Keep too, you land in each other’s Rolodex.
+              <p id={descId} className="mt-5 max-w-sm text-[15px] leading-relaxed text-lux-taupe">
+                If they tap Keep too, you land in each other’s Rolodex.
               </p>
               {/* Same height as the buttons below, so nothing jumps on reveal */}
-              <p className="mt-9 flex h-14 items-center gap-2 text-xs text-brk-text-smoke">
-                <Lock size={12} /> Nobody finds out who picked what.
+              <p className="mt-10 flex h-14 items-center gap-2 font-lux-label text-[12px] text-lux-taupe">
+                <Lock size={12} strokeWidth={1.5} /> Nobody finds out who picked what
               </p>
             </div>
           ) : (
             <div key={phase} className="flex w-full flex-col items-center" aria-live="polite">
               {phase === 'matched' ? (
                 <>
-                  <h2 id={titleId} className="brk-kit-up mt-10 font-display text-[2.4rem] font-extrabold leading-[1.02] tracking-tight sm:text-[3.4rem]">
-                    It’s mutual.
+                  <Eyebrow centered className="lux-kit-up mt-12">It’s mutual</Eyebrow>
+                  <h2 id={titleId} className="lux-kit-up mt-5 font-lux-display text-[2.3rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.3rem]">
+                    <Accent>{partner}</Accent> is in
                     <br />
-                    <span style={{ color: PINK }}>{partner} is in your Rolodex.</span>
+                    your Rolodex.
                   </h2>
-                  <p id={descId} className="brk-kit-up mt-4 max-w-sm text-[15px] leading-relaxed text-brk-text-smoke" style={{ animationDelay: '80ms' }}>
+                  <p id={descId} className="lux-kit-up mt-5 max-w-sm text-[15px] leading-relaxed text-lux-taupe" style={{ animationDelay: '80ms' }}>
                     Trade memes and leave notes there. Still no DMs, still no names. Just vibes, on file.
                   </p>
                 </>
               ) : (
                 <>
-                  <h2 id={titleId} className="brk-kit-up mt-10 font-display text-[2.4rem] font-extrabold leading-[1.02] tracking-tight sm:text-[3.4rem]">
-                    Plot twist.
+                  <Eyebrow centered className="lux-kit-up mt-12">Plot twist</Eyebrow>
+                  <h2 id={titleId} className="lux-kit-up mt-5 font-lux-display text-[2.3rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.3rem]">
+                    You two
                     <br />
-                    <span style={{ color: PINK }}>You two broke up.</span>
+                    <Accent>broke up</Accent>.
                   </h2>
-                  <p id={descId} className="brk-kit-up mt-4 max-w-sm text-[15px] leading-relaxed text-brk-text-smoke" style={{ animationDelay: '80ms' }}>
+                  <p id={descId} className="lux-kit-up mt-5 max-w-sm text-[15px] leading-relaxed text-lux-taupe" style={{ animationDelay: '80ms' }}>
                     {partner} chose the open road. Their loss, honestly. Plenty more strangers where they came from.
                   </p>
                 </>
               )}
-              <div className="brk-kit-up mt-9 flex w-full max-w-lg flex-col gap-3 sm:flex-row" style={{ animationDelay: '160ms' }}>
-                <Button onClick={() => (phase === 'brokeup' ? onMoveOn('next') : onContinue('next'))} icon={<Shuffle size={18} />} arrow={false}>
+              <div className="lux-kit-up mt-10 flex w-full max-w-lg flex-col gap-3 sm:flex-row" style={{ animationDelay: '160ms' }}>
+                <Button onClick={() => (phase === 'brokeup' ? onMoveOn('next') : onContinue('next'))} icon={<Shuffle size={17} strokeWidth={1.5} />} arrow={false}>
                   Find another table
                 </Button>
-                <Button variant="secondary" onClick={() => (phase === 'brokeup' ? onMoveOn('end') : onContinue('end'))} icon={<DoorOpen size={18} />} arrow={false}>
+                <Button variant="secondary" onClick={() => (phase === 'brokeup' ? onMoveOn('end') : onContinue('end'))} icon={<DoorOpen size={17} strokeWidth={1.5} />} arrow={false}>
                   Back to lounge
                 </Button>
               </div>
@@ -309,29 +326,37 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
         </div>
       ) : (
         <>
-          <div className={`flex items-start justify-between gap-4 ${onDismiss ? 'pr-12' : ''}`}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-brk-text-smoke">
-              <PhoneOff size={13} /> Call ended · {duration(seconds)}
+          <div className={`flex items-center justify-between gap-3 sm:items-start sm:gap-4 ${onDismiss ? 'pr-12' : ''}`}>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap border border-lux-line-soft px-3 py-1.5 font-lux-label text-[11px] text-lux-taupe sm:text-[12px]">
+              <PhoneOff size={12} strokeWidth={1.5} /> Call ended · <span className="tabular-nums text-lux-ivory">{duration(seconds)}</span>
             </span>
+            {/* Desktop: the ring sits top-right */}
+            <div className="hidden sm:block">
+              <Countdown left={left} running={running} />
+            </div>
+          </div>
+
+          {/* Phones: the ring sits above the heading, left-aligned (only one of the two is ever shown) */}
+          <div className="mt-6 sm:hidden">
             <Countdown left={left} running={running} />
           </div>
 
-          <h2 id={titleId} className="-mt-2 font-display text-[2.6rem] font-extrabold leading-[1.02] tracking-tight sm:text-[3.8rem]">
+          <h2 id={titleId} className="mt-5 font-lux-display text-[2.1rem] uppercase leading-[0.95] tracking-[-0.035em] sm:-mt-3 sm:text-[4rem] sm:leading-[0.93] sm:tracking-[-0.04em]">
             Same table,
             <br />
-            <span style={{ color: PINK }}>another time?</span>
+            <Accent>another time?</Accent>
           </h2>
-          <p id={descId} className="mt-5 max-w-lg text-[17px] leading-relaxed text-brk-text-smoke">
-            Keep {partner} in your orbit? You only land in each other’s Rolodex if you <b className="text-brk-text-cream">both</b> say yes.
+          <p id={descId} className="mt-4 max-w-lg text-[15px] leading-relaxed text-lux-taupe sm:mt-6 sm:text-[16px]">
+            Keep {partner} in your orbit? You only land in each other’s Rolodex if you <span className="text-lux-ivory">both</span> say yes.
           </p>
 
-          <div className="mt-10 grid gap-5 sm:grid-cols-2">
-            <Choice icon={BookmarkPlus} title="Keep in touch" note="Swap memes and notes in your Rolodex. No free-form DMs." pop={PINK} onClick={keep} />
-            <Choice icon={Hand} title="Move on" note="Grab a breakup certificate and meet someone new." pop={COBALT} onClick={() => onMoveOn()} />
+          <div className="mt-6 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-4">
+            <Choice icon={BookmarkPlus} title="Keep in touch" note="Swap memes and notes in your Rolodex. No free-form DMs." primary onClick={keep} />
+            <Choice icon={Hand} title="Move on" note="Grab a breakup certificate and meet someone new." onClick={() => onMoveOn()} />
           </div>
 
-          <p className="mt-7 flex items-center justify-center gap-2 text-xs text-brk-text-smoke">
-            <Lock size={12} /> Your choice is private. No answer means move on.
+          <p className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-lux-label text-[11px] text-lux-taupe sm:mt-8 sm:text-[12px]">
+            <Lock size={12} strokeWidth={1.5} /> Your choice is private <span aria-hidden="true" className="hidden sm:inline">·</span> No answer means move on
           </p>
         </>
       )}

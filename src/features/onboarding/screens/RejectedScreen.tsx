@@ -1,7 +1,7 @@
 /** S10 · Generic rejection + reapply after cool-down */
 import React from 'react';
 import { CalendarClock } from 'lucide-react';
-import { BottomActions, Button, Card, ScreenTitle, StatusIcon, StepHeader } from '../components/ui';
+import { BottomActions, Button, Card, ScreenTitle, StatusIcon, StepHeader } from '../components/lux';
 
 export interface RejectedScreenProps {
   /** ISO date when the applicant may reapply. */
@@ -15,7 +15,7 @@ export const RejectedScreen: React.FC<RejectedScreenProps> = ({ reapplyAfter, on
     <>
       <StepHeader />
       <StatusIcon tone="neutral">
-        <CalendarClock size={34} />
+        <CalendarClock size={30} strokeWidth={1.25} />
       </StatusIcon>
       {/* Deliberately generic: never reveal which check failed. */}
       <ScreenTitle
@@ -24,8 +24,8 @@ export const RejectedScreen: React.FC<RejectedScreenProps> = ({ reapplyAfter, on
         subtitle="We review every application against our community and safety standards, and this one didn't make it this time. We can't share specific reasons."
       />
       <Card>
-        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-brk-text-ash">You can reapply from</span>
-        <p className="mt-1 font-display text-2xl font-extrabold">{date}</p>
+        <span className="font-lux-label text-[12px] text-lux-taupe">You can reapply from</span>
+        <p className="mt-2 font-lux-display text-3xl italic text-lux-champagne">{date}</p>
       </Card>
       <BottomActions>
         <Button variant="secondary" onClick={onOpenGuidelines}>

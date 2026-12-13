@@ -1,7 +1,7 @@
 /** S13 · Vibe Dial Tutorial → S14 Home */
 import React from 'react';
 import { VIBE_DIAL_ZONES } from '../../../constants/onboardingOptions';
-import { Accent, BottomActions, Button, Card, ScreenTitle, StepHeader, TextLink } from '../components/ui';
+import { Accent, BottomActions, Button, Card, ScreenTitle, StepHeader, TextLink } from '../components/lux';
 
 export interface VibeDialTutorialScreenProps {
   /** 0, 1 or 2 */
@@ -14,17 +14,18 @@ export interface VibeDialTutorialScreenProps {
 }
 
 const ZONE_STYLES = {
-  cobalt: { text: 'text-brk-cobalt-300', css: 'var(--brk-cobalt-500)' },
-  lime: { text: 'text-brk-lime-300', css: 'var(--brk-lime-300)' },
-  amber: { text: 'text-brk-amber-400', css: 'var(--brk-amber-400)' },
-  cherry: { text: 'text-brk-cherry-400', css: 'var(--brk-cherry-500)' },
+  // Low → high energy: taupe, champagne, garnet.
+  cobalt: { text: 'text-lux-taupe', css: 'var(--lux-taupe)' },
+  lime: { text: 'text-lux-champagne', css: 'var(--lux-champagne)' },
+  amber: { text: 'text-lux-champagne', css: 'var(--lux-champagne)' },
+  cherry: { text: 'text-lux-garnet-light', css: 'var(--lux-garnet)' },
 };
 
 const SLIDES = [
   {
     title: (
       <>
-        Set your <Accent color="lime">vibe</Accent>.
+        Set your <Accent>vibe</Accent>.
       </>
     ),
     body: 'Drag the dial to how you feel right now. Chill, curious, spicy — there’s no wrong answer. Try it.',
@@ -32,7 +33,7 @@ const SLIDES = [
   {
     title: (
       <>
-        Match in the <Accent color="cobalt">same zone</Accent>.
+        Match in the <Accent>same zone</Accent>.
       </>
     ),
     body: 'We pair you with someone near your vibe who speaks your language. If it takes a while, we widen the search a little.',
@@ -68,17 +69,17 @@ export const VibeDialTutorialScreen: React.FC<VibeDialTutorialScreenProps> = ({
 
       <Card className="mb-8 flex flex-col items-center gap-6 py-8">
         {/* Demo dial. The real one lives on Home (S14). */}
-        <div className="relative grid h-44 w-44 place-items-center rounded-full border border-brk-line-chrome bg-brk-bg-ink">
+        <div className="relative grid h-44 w-44 place-items-center rounded-full border border-lux-line bg-lux-onyx">
           <div
             className="absolute inset-3 rounded-full"
-            style={{ background: `conic-gradient(${zs.css} ${dialValue}%, var(--brk-bg-vinyl) 0)` }}
+            style={{ background: `conic-gradient(${zs.css} ${dialValue}%, var(--lux-line-soft) 0)` }}
             aria-hidden="true"
           />
-          <div className="relative grid h-28 w-28 place-items-center rounded-full bg-brk-bg-booth">
-            <span className="font-display text-3xl font-extrabold">{dialValue}</span>
+          <div className="relative grid h-32 w-32 place-items-center rounded-full bg-lux-surface">
+            <span className="font-lux-display text-4xl italic text-lux-ivory">{dialValue}</span>
           </div>
         </div>
-        <span className={`font-display text-lg font-extrabold ${zs.text}`}>{zone.label}</span>
+        <span className={`font-lux-label text-[14px] ${zs.text}`}>{zone.label}</span>
         <input
           type="range"
           min={0}
@@ -87,7 +88,7 @@ export const VibeDialTutorialScreen: React.FC<VibeDialTutorialScreenProps> = ({
           onChange={(e) => onDialChange(Number(e.target.value))}
           aria-label="Vibe dial"
           aria-valuetext={`${dialValue}, ${zone.label}`}
-          className="w-full accent-[var(--brk-cherry-500)]"
+          className="w-full accent-[var(--lux-champagne)]"
         />
       </Card>
 
@@ -102,8 +103,10 @@ export const VibeDialTutorialScreen: React.FC<VibeDialTutorialScreenProps> = ({
               aria-selected={i === slide}
               aria-label={`Step ${i + 1}`}
               onClick={() => onSlideChange(i)}
-              className={`h-2 rounded-full transition-all ${i === slide ? 'w-6 bg-brk-cherry-500' : 'w-2 bg-brk-bg-vinyl'}`}
-            />
+              className="flex h-8 items-center focus-visible:outline focus-visible:outline-1 focus-visible:outline-lux-champagne"
+            >
+              <span className={`block h-px transition-all duration-500 ${i === slide ? 'w-10 bg-lux-champagne' : 'w-5 bg-lux-line'}`} />
+            </button>
           ))}
         </div>
         <Button onClick={() => (last ? onFinish() : onSlideChange(slide + 1))} loading={finishing}>
