@@ -12,12 +12,13 @@ export interface AppShellProps {
   avatarUrl?: string;
   /** Edge-to-edge content: no side or bottom padding, no max width (e.g. Home's bottom panel). */
   bleed?: boolean;
+  onSignOut: () => void;
   children: React.ReactNode;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ current, onNavigate, displayName, avatarUrl, bleed = false, children }) => (
+export const AppShell: React.FC<AppShellProps> = ({ current, onNavigate, displayName, avatarUrl, bleed = false, onSignOut, children }) => (
   <div className="flex min-h-dvh flex-col bg-lux-onyx font-lux-body text-lux-ivory antialiased selection:bg-lux-champagne selection:text-lux-onyx">
-    <TopNav current={current} onNavigate={onNavigate} displayName={displayName} avatarUrl={avatarUrl} />
+    <TopNav current={current} onNavigate={onNavigate} displayName={displayName} avatarUrl={avatarUrl} onSignOut={onSignOut} />
     <main
       className={
         bleed

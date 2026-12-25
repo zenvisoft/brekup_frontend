@@ -28,7 +28,11 @@ import {
 import type { AppPage } from '../shell/TopNav';
 import { FluidGlow } from '../call/FluidGlow';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
-import { readVault } from '../vault/vaultStore';
+import { Watermark } from '../../components/common/Watermark';
+import { http, messageOf } from '../../services/api';
+import { listen } from '../../services/realtime';
+import { useSession } from '../../services/session';
+import { fetchVault, type VaultItem } from '../vault/vaultStore';
 
 const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
@@ -39,15 +43,16 @@ const QUIET_AFTER = 14;
 
 const MIN = 60_000;
 const DAY = 86_400_000;
-const now = Date.now();
 
 type Drop = { id: string; from: 'me' | 'them'; kind: 'note' | 'meme'; text: string; media?: string; at: number };
 type Friend = {
   id: string;
   handle: string;
-  /** Vibe zone and mood you matched on. */
+  /** Their vibe on the call, and the language you matched in. */
   vibe: string;
-  mood: string;
+  language: string;
+  /** How long you talked. */
+  seconds: number;
   /** The debate you argued on the call, and how you each voted. */
   debate: string;
   verdict: string;
@@ -57,54 +62,6 @@ type Friend = {
   /** Private memory jot. Only you see it. */
   memo: string;
 };
-
-// TODO(backend): GET /me/rolodex. Demo people until Keep in Touch is wired to the API.
-// Placeholder pictures from picsum.photos.
-const DEMO: Friend[] = [
-  {
-    id: 'f1', handle: 'Electric Kiwi #519', vibe: 'Chaotic energy', mood: 'Bored', debate: 'Is texting “K” grounds for a breakup?', verdict: 'You: Yes · Them: No', metAt: now - 2 * DAY, unread: 2, memo: 'Owns 3 cats named after cheeses.',
-    drops: [
-      { id: 'a1', from: 'them', kind: 'note', text: 'Still thinking about your “K is violence” closing argument. Ten out of ten.', at: now - 2 * DAY + 20 * MIN },
-      { id: 'a2', from: 'me', kind: 'meme', text: 'Exhibit A', media: 'https://picsum.photos/seed/brk-cat/480/380', at: now - DAY },
-      { id: 'a3', from: 'them', kind: 'meme', text: 'Counter-exhibit', media: 'https://picsum.photos/seed/brk-duck/480/420', at: now - 5 * 3_600_000 },
-      { id: 'a4', from: 'them', kind: 'note', text: 'k.', at: now - 4 * 3_600_000 },
-    ],
-  },
-  {
-    id: 'f2', handle: 'Neon Mango #412', vibe: 'Late-night deep', mood: 'Philosophical', debate: 'Is cereal technically a cold soup?', verdict: 'You: Yes · Them: Yes', metAt: now - 9 * DAY, unread: 0, memo: 'Thinks the moon is overrated. Wrong but charming.',
-    drops: [
-      { id: 'b1', from: 'me', kind: 'note', text: 'Bought soup spoons for my cereal. You did this to me.', at: now - 8 * DAY },
-      { id: 'b2', from: 'them', kind: 'note', text: 'Welcome to the broth side.', at: now - 6 * DAY },
-    ],
-  },
-  {
-    id: 'f3', handle: 'Velvet Comet #77', vibe: 'Mellow', mood: 'Need a laugh', debate: 'Is pineapple on pizza a dealbreaker?', verdict: 'You: No · Them: Yes', metAt: now - 24 * DAY, unread: 0, memo: '',
-    drops: [{ id: 'c1', from: 'them', kind: 'meme', text: 'Kettle cuisine', media: 'https://picsum.photos/seed/brk-kettle/480/300', at: now - 22 * DAY }],
-  },
-  {
-    id: 'f4', handle: 'Quiet Thunder #3', vibe: 'Chaotic energy', mood: 'Gaming', debate: 'Are naps a personality trait?', verdict: 'You: Yes · Them: Yes', metAt: now - 4 * DAY, unread: 1, memo: 'Speedruns cooking games. Burns real toast.',
-    drops: [{ id: 'd1', from: 'them', kind: 'note', text: 'Napped for 3 hours in your honour.', at: now - 3 * 3_600_000 }],
-  },
-  {
-    id: 'f5', handle: 'Amber Pixel #88', vibe: 'Mellow', mood: 'Venting', debate: 'Should socks be worn in bed?', verdict: 'You: No · Them: No', metAt: now - 31 * DAY, unread: 0, memo: '',
-    drops: [],
-  },
-  {
-    id: 'f6', handle: 'Bubblegum Oracle #21', vibe: 'Late-night deep', mood: 'Philosophical', debate: 'Is a hot dog a sandwich?', verdict: 'You: No · Them: Yes', metAt: now - 12 * 3_600_000, unread: 0, memo: '',
-    drops: [{ id: 'e1', from: 'me', kind: 'note', text: 'A hot dog is a taco. Final answer. Goodnight.', at: now - 11 * 3_600_000 }],
-  },
-];
-
-// Memes to send when the Vault is empty. TODO(backend): GET /me/vault.
-const FALLBACK_MEMES = [
-  { id: 'm1', text: 'Me pretending to understand my budget', media: 'https://picsum.photos/seed/brk-cat/320/260' },
-  { id: 'm2', text: 'Senior duck. Junior attitude.', media: 'https://picsum.photos/seed/brk-duck/320/260' },
-  { id: 'm3', text: 'Hotel kettle dinner', media: 'https://picsum.photos/seed/brk-kettle/320/260' },
-  { id: 'm4', text: 'Their 2am song', media: 'https://picsum.photos/seed/brk-vinyl2/320/260' },
-];
-
-// TODO(backend): the member's anonymous viewer ID, for the watermark.
-const VIEWER_ID = 'BRK·207·SOLAR';
 
 type Filter = 'all' | 'unread' | 'quiet';
 
@@ -125,19 +82,10 @@ const letterOf = (handle: string) => handle[0].toUpperCase();
 
 /**
  * Catches handles, links, emails and phone numbers. Brekup never lets contact details change hands (D6).
- * TODO(backend): the server runs the real check plus the safety API (5.3); this is only a friendly early warning.
+ * The server runs the check that counts; this is only a friendly early warning.
  */
 const leaksContact = (s: string) =>
   /@\w{2,}|https?:\/\/|www\.|\.(com|in|io|me|net|org)\b|(\d[\s-]?){7,}|\b(insta|ig|snap|whatsapp|telegram|discord)\b/i.test(s);
-
-/** Tiled, faint "your ID" watermark over protected media (PRD 5.5, web deterrent). */
-const watermark = (() => {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='90'><text x='0' y='55' transform='rotate(-18 90 45)' font-family='monospace' font-size='11' font-weight='700' fill='white' fill-opacity='0.22'>${VIEWER_ID}</text></svg>`;
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
-})();
-const Watermark: React.FC = () => (
-  <span aria-hidden="true" className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: watermark }} />
-);
 
 /** Initials in a thin champagne ring. */
 const Avatar: React.FC<{ friend: Friend; size?: number }> = ({ friend, size = 44 }) => (
@@ -177,12 +125,14 @@ export interface RolodexPageProps {
 }
 
 export const RolodexPage: React.FC<RolodexPageProps> = ({ onNavigate }) => {
-  const [friends, setFriends] = useState<Friend[]>(DEMO);
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const sorted = useMemo(() => [...friends].sort((a, b) => a.handle.localeCompare(b.handle)), [friends]);
   // Desktop starts on the first person; phones start on the list (`threadOpen` false).
-  const [selectedId, setSelectedId] = useState<string | null>(() => sorted[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [threadOpen, setThreadOpen] = useState(false);
 
   const unreadTotal = friends.reduce((s, f) => s + f.unread, 0);
@@ -192,21 +142,50 @@ export const RolodexPage: React.FC<RolodexPageProps> = ({ onNavigate }) => {
     return sorted.filter(
       (f) =>
         (filter === 'all' || (filter === 'unread' ? f.unread > 0 : isQuiet(f))) &&
-        (!q || [f.handle, f.debate, f.vibe, f.mood, f.memo].some((s) => s.toLowerCase().includes(q)))
+        (!q || [f.handle, f.debate, f.vibe, f.language, f.memo].some((s) => s.toLowerCase().includes(q)))
     );
   }, [sorted, filter, query]);
 
   const selected = friends.find((f) => f.id === selectedId) ?? null;
 
+  const viewing = useRef<string | null>(null); // thread the member opened, so new mail in it counts as read
+  const markRead = (id: string) => http.post(`/rolodex/${id}/read`).catch(() => {});
+  const load = () =>
+    http
+      .get<Friend[]>('/me/rolodex')
+      .then((list) => {
+        const openNow = list.find((f) => f.id === viewing.current);
+        if (openNow?.unread) markRead(openNow.id);
+        setFriends(list.map((f) => (f === openNow ? { ...f, unread: 0 } : f)));
+        setSelectedId((id) => (list.some((f) => f.id === id) ? id : [...list].sort((a, b) => a.handle.localeCompare(b.handle))[0]?.id ?? null));
+        setError(null);
+      })
+      .catch((e) => setError(messageOf(e)))
+      .finally(() => setLoading(false));
+  useEffect(() => {
+    load();
+    return listen('rolodex:changed', load);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const select = (id: string) => {
+    viewing.current = id;
     setSelectedId(id);
     setThreadOpen(true);
-    // TODO(backend): POST /rolodex/:id/read
+    markRead(id);
     setFriends((all) => all.map((f) => (f.id === id ? { ...f, unread: 0 } : f)));
   };
   const update = (id: string, change: (f: Friend) => Friend) => setFriends((all) => all.map((f) => (f.id === id ? change(f) : f)));
-  // TODO(backend): DELETE /rolodex/:id. Quiet removal: the other person is not told.
-  const remove = (id: string) => {
+  // Quiet removal: the other person is not told. After a report the backend has already removed them.
+  const remove = async (id: string, already = false) => {
+    if (!already) {
+      try {
+        await http.del(`/rolodex/${id}`);
+      } catch (e) {
+        return setError(messageOf(e));
+      }
+    }
+    viewing.current = null;
     const rest = sorted.filter((f) => f.id !== id);
     setFriends((all) => all.filter((f) => f.id !== id));
     setSelectedId(rest[0]?.id ?? null);
@@ -248,6 +227,8 @@ export const RolodexPage: React.FC<RolodexPageProps> = ({ onNavigate }) => {
             </Button>
           </div>
         </div>
+
+        {error && <p role="alert" className="text-sm text-lux-garnet-light">{error}</p>}
 
         {/* ── Messenger ─────────────────────────────────────────── */}
         <div
@@ -302,7 +283,7 @@ export const RolodexPage: React.FC<RolodexPageProps> = ({ onNavigate }) => {
                     <ArrowDownAZ size={18} strokeWidth={1.25} className="relative text-lux-champagne" />
                   </span>
                   <p className="mt-5 font-lux-display text-[1.25rem] italic text-lux-ivory">
-                    {friends.length === 0 ? 'A blank slate.' : filter === 'unread' && !query ? 'Inbox zero.' : 'Nobody fits that.'}
+                    {loading ? 'Flipping through the cards…' : friends.length === 0 ? 'A blank slate.' : filter === 'unread' && !query ? 'Inbox zero.' : 'Nobody fits that.'}
                   </p>
                   <p className="mt-1.5 text-[12px] text-lux-taupe">
                     {friends.length === 0
@@ -395,12 +376,15 @@ const Thread: React.FC<{
   friend: Friend;
   onBack: () => void;
   onUpdate: (id: string, change: (f: Friend) => Friend) => void;
-  onRemove: (id: string) => void;
+  onRemove: (id: string, already?: boolean) => void;
 }> = ({ friend: f, onBack, onUpdate, onRemove }) => {
   const [draft, setDraft] = useState('');
   const [tray, setTray] = useState(false); // meme picker open
   const [danger, setDanger] = useState<Danger>(null);
   const [editingMemo, setEditingMemo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [memes, setMemes] = useState<VaultItem[]>([]);
+  const { me } = useSession();
   const bodyRef = useRef<HTMLDivElement>(null);
   const blocked = leaksContact(draft);
 
@@ -410,23 +394,29 @@ const Thread: React.FC<{
     if (el) el.scrollTop = el.scrollHeight;
   }, [f.drops.length, danger]);
 
-  // Memes you can send: your Vault, or a starter pack if it's empty.
-  const memes = useMemo(() => {
-    const vault = readVault<{ id: string; text?: string; media?: string }>()
-      .filter((v) => v.media)
-      .map((v) => ({ id: v.id, text: String(v.text ?? 'A meme'), media: v.media as string }));
-    return vault.length ? vault.slice(0, 8) : FALLBACK_MEMES;
-  }, []);
+  // Memes you can send: the ones in your Vault.
+  useEffect(() => {
+    if (tray) fetchVault().then((v) => setMemes(v.filter((m) => m.media).slice(0, 8))).catch((e) => setError(messageOf(e)));
+  }, [tray]);
 
-  // TODO(backend): POST /rolodex/:id/drops. Runs the safety API first (PRD 5.3).
-  const drop = (d: Omit<Drop, 'id' | 'at' | 'from'>) =>
-    onUpdate(f.id, (p) => ({ ...p, drops: [...p.drops, { ...d, id: `x${Date.now()}`, from: 'me', at: Date.now() }] }));
+  /** The backend checks notes before they are delivered (PRD 5.3). */
+  const drop = async (d: { kind: 'note'; text: string } | { kind: 'meme'; vaultId: string }) => {
+    setError(null);
+    try {
+      const sent = await http.post<Drop>(`/rolodex/${f.id}/drops`, d);
+      onUpdate(f.id, (p) => ({ ...p, drops: [...p.drops, sent] }));
+      return true;
+    } catch (e) {
+      setError(messageOf(e));
+      return false;
+    }
+  };
 
-  const sendNote = () => {
+  const sendNote = async () => {
     const text = draft.trim();
     if (!text || blocked) return;
-    drop({ kind: 'note', text });
     setDraft('');
+    if (!(await drop({ kind: 'note', text }))) setDraft(text); // give it back so nothing is lost
   };
 
   const iconBtn =
@@ -443,7 +433,7 @@ const Thread: React.FC<{
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-lux-display text-[1.35rem] italic leading-tight text-lux-ivory">{f.handle}</h2>
           <p className="mt-0.5 truncate font-lux-label text-[11px] text-lux-taupe">
-            {f.vibe} · {f.mood} · since {ago(f.metAt)}
+            {f.vibe} · {f.language} · met {ago(f.metAt)}
           </p>
         </div>
         <button
@@ -479,10 +469,13 @@ const Thread: React.FC<{
             placeholder="So future you remembers who this is"
             aria-label="Memory jot"
             onBlur={(e) => {
-              // TODO(backend): PATCH /rolodex/:id { memo }. Private, never shown to them.
               const memo = e.target.value.trim();
-              onUpdate(f.id, (p) => ({ ...p, memo }));
               setEditingMemo(false);
+              if (memo === f.memo) return;
+              http
+                .patch(`/rolodex/${f.id}`, { memo })
+                .then(() => onUpdate(f.id, (p) => ({ ...p, memo })))
+                .catch((err) => setError(messageOf(err)));
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur();
@@ -515,7 +508,7 @@ const Thread: React.FC<{
             <p className="mt-1.5 font-lux-label text-[11px] text-lux-taupe">{f.verdict}</p>
           </div>
           <div className="flex w-24 shrink-0 flex-col items-center justify-center border-l border-dashed border-lux-champagne px-2 text-center">
-            <span className="font-lux-display text-[1.7rem] italic leading-none text-lux-champagne">180s</span>
+            <span className="font-lux-display text-[1.7rem] italic leading-none text-lux-champagne">{f.seconds}s</span>
             <span className="mt-1 font-lux-label text-[11px] leading-tight text-lux-taupe">then both said keep</span>
           </div>
         </div>
@@ -571,8 +564,12 @@ const Thread: React.FC<{
                 We’ll send the last notes and memes to moderation and take them out of your Rolodex. Two reports and they’re out of Brekup for good.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {/* TODO(backend): POST /reports { rolodexId }. Feeds the ban and inviter-trust rules (PRD 5.2). */}
-                <Button onClick={() => setDanger('reported')} icon={<Flag size={15} strokeWidth={1.5} />} arrow={false} className="!h-10 !w-auto">
+                <Button onClick={() =>
+                    http
+                      .post('/reports', { rolodexId: f.id })
+                      .then(() => setDanger('reported'))
+                      .catch((e) => setError(messageOf(e)))
+                  } icon={<Flag size={15} strokeWidth={1.5} />} arrow={false} className="!h-10 !w-auto">
                   Send report
                 </Button>
                 <Button variant="secondary" onClick={() => setDanger(null)} arrow={false} className="!h-10 !w-auto">
@@ -586,7 +583,7 @@ const Thread: React.FC<{
               <p className="min-w-0 flex-1 text-[13px] text-lux-taupe">
                 <span className="font-lux-display text-[1.05rem] italic text-lux-ivory">Thanks, we’ve got it from here.</span> Moderation will take a look.
               </p>
-              <Button onClick={() => onRemove(f.id)} arrow={false} className="!h-10 !w-auto">
+              <Button onClick={() => onRemove(f.id, true)} arrow={false} className="!h-10 !w-auto">
                 Done
               </Button>
             </div>
@@ -605,7 +602,7 @@ const Thread: React.FC<{
                     <button
                       type="button"
                       onClick={() => {
-                        drop({ kind: 'meme', text: m.text, media: m.media });
+                        drop({ kind: 'meme', vaultId: m.id });
                         setTray(false);
                       }}
                       aria-label={`Send meme: ${m.text}`}
@@ -618,7 +615,7 @@ const Thread: React.FC<{
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 font-lux-label text-[11px] text-lux-taupe">From your Vault · tap one to send it</p>
+              <p className="mt-2 font-lux-label text-[11px] text-lux-taupe">{memes.length ? 'From your Vault · tap one to send it' : 'No picture memes in your Vault yet. Steal one on a call.'}</p>
             </div>
           )}
           <div className="flex items-end gap-3">
@@ -659,11 +656,13 @@ const Thread: React.FC<{
             </button>
           </div>
           <p className="mt-2 min-h-[1rem] text-[11px]" aria-live="polite">
-            {blocked ? (
+            {error ? (
+              <span className="text-lux-garnet-light">{error}</span>
+            ) : blocked ? (
               <span className="text-lux-garnet-light">That looks like a handle, link or number. Brekup keeps everyone anonymous, so this one won’t send.</span>
             ) : (
               <span className="text-lux-taupe">
-                Arrives under your handle. Watermarked with your ID · {VIEWER_ID}
+                Arrives under your handle. Watermarked with your ID · {me?.viewerId}
               </span>
             )}
           </p>

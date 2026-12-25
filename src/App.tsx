@@ -5,7 +5,6 @@ import {
   SparkChoice,
   MemberProfile,
   PeerProfile,
-  AdminReport,
 } from './types';
 import { GlobalEditorialStyles } from './styles/GlobalEditorialStyles';
 import { TopHeader } from './components/layout/TopHeader';
@@ -20,6 +19,9 @@ import { VaultPage } from './features/vault/VaultPage';
 import { RolodexPage as NewRolodexPage } from './features/rolodex/RolodexPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { CallPage } from './features/call/CallPage';
+import { AdminPage } from './features/admin/AdminPage';
+import { http, messageOf } from './services/api';
+import { SessionProvider, useSession } from './services/session';
 import { VibeDashboardPage } from './pages/VibeDashboardPage';
 import { MatchingQueuePage } from './pages/MatchingQueuePage';
 import { AgoraLiveCallPage } from './pages/AgoraLiveCallPage';
@@ -27,19 +29,17 @@ import { SparkOutcomePage } from './pages/SparkOutcomePage';
 import { RolodexPage } from './pages/RolodexPage';
 import { MemeVaultPage } from './pages/MemeVaultPage';
 import { SafetyRoadmapPage } from './pages/SafetyRoadmapPage';
-import { AdminConsolePage } from './pages/AdminConsolePage';
 import {
   DEBATE_PROMPTS,
   INITIAL_ROLODEX,
   INITIAL_MEMES,
-  INITIAL_APPS,
-  INITIAL_REPORTS,
 } from './constants/mockData';
 
 /** Screens that have their own URL. Others keep whatever path is current. */
 const PATH_FOR_VIEW: Partial<Record<ActiveView, string>> = {
   'onboarding-entry': '/',
   call: '/call',
+  admin: '/admin',
   ...PAGE_PATHS,
 };
 const APP_PAGES = Object.keys(PAGE_PATHS) as AppPage[];
@@ -49,8 +49,17 @@ const VIEW_FOR_PATH: Record<string, ActiveView> = Object.fromEntries(
 );
 
 export default function App() {
+  return (
+    <SessionProvider>
+      <Screens />
+    </SessionProvider>
+  );
+}
+
+function Screens() {
+  const { me, error, refresh, update, signOut } = useSession();
+  const inside = me?.status === 'approved' && me.onboarded;
   // The URL decides the first screen, so a reload on /home stays on Home.
-  // TODO(backend): on /home, check the session (GET /me) and send signed-out users back to "/".
   const [activeView, setActiveView] = useState<ActiveView>(() => VIEW_FOR_PATH[window.location.pathname] ?? 'onboarding-entry');
 
   // Keep the address bar in sync with the screen (pushState → Back/Forward work).
@@ -84,10 +93,6 @@ export default function App() {
 
   // Member Profile & Vibe Dial State
   const [memberStatus, setMemberStatus] = useState('approved');
-  // Shown in the nav avatar. TODO(backend): load from GET /me so it survives a reload.
-  const [displayName, setDisplayName] = useState('');
-  // Knob value the member started matching with (Home → Call).
-  const [matchVibe, setMatchVibe] = useState(50);
   const [memberProfile, setMemberProfile] = useState({
     alias: 'Solar Tangerine #207',
     languages: ['English', 'Hindi'],
@@ -138,14 +143,6 @@ export default function App() {
   const [memes, setMemes] = useState(INITIAL_MEMES);
   const [memeFilter, setMemeFilter] = useState('All');
 
-  // Admin Console State
-  const [adminTab, setAdminTab] = useState('overview');
-  const [adminApps, setAdminApps] = useState(INITIAL_APPS);
-  const [adminReports] = useState(INITIAL_REPORTS);
-  const [adminPrompts, setAdminPrompts] = useState(DEBATE_PROMPTS);
-  const [newPromptText, setNewPromptText] = useState('');
-  const [banConfirmTarget, setBanConfirmTarget] = useState<AdminReport | null>(null);
-
   // Exit Gate Modal State
   const [exitGateOpen, setExitGateOpen] = useState(false);
 
@@ -155,6 +152,15 @@ export default function App() {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 3400);
   };
+
+  // Signed out (or not a member yet) → onboarding. Signed-in members skip it.
+  useEffect(() => {
+    if (me === undefined || activeView === 'admin') return;
+    if (!inside && activeView !== 'onboarding-entry') setActiveView('onboarding-entry');
+    if (inside && activeView === 'onboarding-entry') setActiveView('home');
+  }, [me, inside, activeView]);
+
+  const handleSignOut = () => signOut().catch((e) => showToast(messageOf(e)));
 
   // Matching Queue Effect
   useEffect(() => {
@@ -315,23 +321,46 @@ export default function App() {
     showToast('You pushed through the Exit Gate. See you next vibe session!');
   };
 
+  if (activeView === 'admin') {
+    return (
+      <>
+        <GlobalEditorialStyles />
+        <AdminPage showToast={showToast} />
+        <Toast message={toastMsg} />
+      </>
+    );
+  }
+
+  // Finding out who is signed in.
+  if (me === undefined || (!inside && activeView !== 'onboarding-entry') || (inside && activeView === 'onboarding-entry')) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-lux-onyx px-6 text-center font-lux-body text-lux-taupe">
+        <GlobalEditorialStyles />
+        {error && me === undefined ? (
+          <div>
+            <p className="text-[15px] text-lux-ivory">{error}</p>
+            <button type="button" onClick={() => refresh().catch(() => {})} className="mt-5 border border-lux-champagne px-5 py-2.5 font-lux-label text-[12px] text-lux-champagne">
+              Try again
+            </button>
+          </div>
+        ) : (
+          <p className="font-lux-label text-[12px]">One moment…</p>
+        )}
+      </div>
+    );
+  }
+
   // New onboarding flow (S1–S13, redesigned). Replaces LandingOnboardingPage.
   if (activeView === 'onboarding-entry') {
+    const resumeAt = me?.status === 'blocked' ? 'blocked' : me?.application;
     return (
       <>
         <GlobalEditorialStyles />
         <OnboardingFlow
-          onComplete={({ displayName: name, languages }) => {
-            setDisplayName(name);
-            setMemberStatus('approved');
-            setMemberProfile((p) => ({ ...p, languages }));
-            setActiveView('home');
-          }}
-          onSignIn={() => {
-            // TODO(backend): real sign-in; for now jump straight to Home.
-            setMemberStatus('approved');
-            setActiveView('home');
-          }}
+          key={me?.id ?? me?.status ?? 'signed-out'} // signing in to an account reopens the flow on its current status
+          resume={me && resumeAt ? { status: resumeAt, displayName: me.displayName } : undefined}
+          onComplete={async () => void (await refresh())}
+          onSignIn={async () => void (await refresh().catch((e) => showToast(messageOf(e))))}
           onOpenLink={(link) => {
             // TODO: Terms / Privacy / Guidelines / Support pages are not designed yet.
             showToast(`${link[0].toUpperCase()}${link.slice(1)} page coming soon.`);
@@ -347,24 +376,24 @@ export default function App() {
     return (
       <>
         <GlobalEditorialStyles />
-        <CallPage vibe={matchVibe} onLeave={() => setActiveView('home')} />
+        <CallPage vibe={me.vibe} onLeave={() => setActiveView('home')} />
         <Toast message={toastMsg} />
       </>
     );
   }
 
-  // Redesigned signed-in pages: floating nav + page. Placeholders for now.
+  // Signed-in pages: floating nav + page.
   if (isAppPage(activeView)) {
     return (
       <>
         <GlobalEditorialStyles />
-        <AppShell current={activeView} onNavigate={setActiveView} displayName={displayName} bleed={activeView === 'home'}>
+        <AppShell current={activeView} onNavigate={setActiveView} displayName={me.displayName} onSignOut={handleSignOut} bleed={activeView === 'home'}>
           {activeView === 'home' && (
             <HomePage
-              displayName={displayName}
-              initialVibe={matchVibe}
+              displayName={me.displayName}
+              initialVibe={me.vibe}
               onStartMatching={(vibe) => {
-                setMatchVibe(vibe);
+                update((m) => ({ ...m, vibe }));
                 setActiveView('call');
               }}
             />
@@ -372,10 +401,19 @@ export default function App() {
           {activeView === 'vault' && <VaultPage onNavigate={setActiveView} />}
           {activeView === 'rolodex' && <NewRolodexPage onNavigate={setActiveView} />}
           {activeView === 'profile' && <ProfilePage
-              displayName={displayName}
-              profile={memberProfile}
+              displayName={me.displayName}
+              profile={me.profile}
               onNavigate={setActiveView}
-              onLanguagesChange={(languages) => setMemberProfile((p) => ({ ...p, languages }))}
+              onSignOut={handleSignOut}
+              onLanguagesChange={(languages) => {
+                const before = me.profile.languages;
+                const show = (l: string[]) => update((m) => ({ ...m, profile: { ...m.profile, languages: l } }));
+                show(languages);
+                http.put('/me/languages', { languages }).catch((e) => {
+                  show(before);
+                  showToast(messageOf(e));
+                });
+              }}
             />}
         </AppShell>
         <Toast message={toastMsg} />
@@ -383,6 +421,7 @@ export default function App() {
     );
   }
 
+  // Older prototype screens (member dashboard, how it works). Nothing links here any more.
   return (
     <div className="relative min-h-dvh bg-[#F7F1E5] film-grain text-[#252525] font-body selection:bg-[#E5F52D] selection:text-[#252525] overflow-x-hidden">
       <GlobalEditorialStyles />
@@ -520,22 +559,6 @@ export default function App() {
 
           {activeView === 'how-it-works' && <SafetyRoadmapPage />}
 
-          {activeView === 'admin' && (
-            <AdminConsolePage
-              adminTab={adminTab}
-              setAdminTab={setAdminTab}
-              adminApps={adminApps}
-              setAdminApps={setAdminApps}
-              adminReports={adminReports}
-              adminPrompts={adminPrompts}
-              setAdminPrompts={setAdminPrompts}
-              newPromptText={newPromptText}
-              setNewPromptText={setNewPromptText}
-              banConfirmTarget={banConfirmTarget}
-              setBanConfirmTarget={setBanConfirmTarget}
-              showToast={showToast}
-            />
-          )}
         </main>
 
         <MobileBottomDock

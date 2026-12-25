@@ -2,50 +2,52 @@
  * Shuffling stack of people cards shown while we look for a match. Luxury theme.
  *
  * The deck cycles in a fixed order: every `step`, the front card glides out to the side and tucks
- * in at the back, and every other card moves one place forward. Cards are square-cornered portraits,
- * colour-graded like the rest of the theme, with a champagne hairline frame on the front card.
+ * in at the back, and every other card moves one place forward. Cards are face down until there
+ * is a match, with a champagne hairline frame on the front card.
  * Behind the deck sit two thin diamond outlines that turn very slowly.
  * Presentational: the page owns `step` (the timer) and `matched`.
  */
 import React from 'react';
 
 export interface Person {
+  /** Anonymous handle. */
   name: string;
-  photo: string;
   tag: string;
 }
 
-// TODO(backend): replace with (blurred / consented) photos of people currently in the queue.
-// Placeholder portraits from pravatar.cc.
-export const PEOPLE: Person[] = [
-  { name: 'Riley', photo: 'https://i.pravatar.cc/600?img=47', tag: 'Bad movie connoisseur' },
-  { name: 'Sam', photo: 'https://i.pravatar.cc/600?img=12', tag: 'Will debate pineapple pizza' },
-  { name: 'Noor', photo: 'https://i.pravatar.cc/600?img=32', tag: 'Night walks & lo-fi' },
-  { name: 'Kai', photo: 'https://i.pravatar.cc/600?img=68', tag: 'Ask me about my plants' },
-  { name: 'Jordan', photo: 'https://i.pravatar.cc/600?img=5', tag: 'Chaotic playlist energy' },
+/** Face-down cards for the shuffle. Nobody real is shown until there is a match. */
+const DECK: Person[] = [
+  { name: 'A stranger', tag: 'Could be anyone' },
+  { name: 'Someone awake', tag: 'Probably has opinions' },
+  { name: 'A maybe', tag: 'Will debate pineapple pizza' },
+  { name: 'Your next breakup', tag: 'Three minutes, tops' },
+  { name: 'A plot twist', tag: 'Face down for now' },
 ];
+const initials = (name: string) => name.split(' ').map((w) => w[0]).slice(0, 2).join('');
 
-const N = PEOPLE.length;
+const N = DECK.length;
 const OFFSET_Y = 12; // px each card behind sits higher
 const SCALE_STEP = 0.055;
 
 /** Resting transform for a card `p` places behind the front one. */
 const restTransform = (p: number) => `translateY(${-p * OFFSET_Y}px) scale(${1 - p * SCALE_STEP})`;
 const restFilter = (p: number) => `brightness(${1 - p * 0.18})`;
-/** Grade applied to every portrait so stock photos sit in the palette. */
-const GRADE = 'saturate(0.6) contrast(1.05)';
 
 /** Place of card `i` in the deck at `step` (0 = front). */
 export const deckPos = (i: number, step: number) => (((i - step) % N) + N) % N;
 
 export interface CardStackProps {
   step: number;
-  matched: boolean;
+  /** The person found; their card turns up at the front. */
+  match: Person | null;
   /** CSS colour of the chosen mood. */
   color: string;
 }
 
-export const CardStack: React.FC<CardStackProps> = ({ step, matched, color }) => (
+export const CardStack: React.FC<CardStackProps> = ({ step, match, color }) => {
+  const matched = match !== null;
+  return (
+
   <div className="relative mx-auto aspect-[3/4] w-[min(270px,66vw)]" style={{ marginTop: (N - 1) * OFFSET_Y }}>
     <style>{`
       /* Two identical copies so the animation restarts every step (name alternates by parity). */
@@ -89,13 +91,14 @@ export const CardStack: React.FC<CardStackProps> = ({ step, matched, color }) =>
       style={{ background: color, opacity: matched ? 0.22 : 0.08 }}
     />
 
-    {PEOPLE.map((person, i) => {
+    {DECK.map((card, i) => {
       const p = deckPos(i, step);
       const isFront = p === 0;
+      const person = isFront && match ? match : card;
       const leaving = p === N - 1 && step > 0;
       return (
         <figure
-          key={person.name}
+          key={card.name}
           aria-hidden={!isFront}
           data-front={isFront || undefined}
           className="lux-card absolute inset-0 m-0 overflow-hidden bg-lux-surface shadow-[0_30px_60px_rgba(0,0,0,0.6)]"
@@ -114,7 +117,12 @@ export const CardStack: React.FC<CardStackProps> = ({ step, matched, color }) =>
             } as React.CSSProperties
           }
         >
-          <img src={person.photo} alt="" draggable={false} className="h-full w-full select-none object-cover" style={{ filter: GRADE }} />
+          <div className="grid h-full w-full select-none place-items-center bg-lux-oxblood pb-[22%]">
+            <span aria-hidden="true" className="absolute left-1/2 top-[39%] h-[46%] -translate-x-1/2 -translate-y-1/2 rotate-45 border border-lux-line" style={{ aspectRatio: '1 / 1' }} />
+            <span aria-hidden="true" className="relative font-lux-display text-7xl italic text-lux-champagne">
+              {isFront && match ? initials(match.name) : '?'}
+            </span>
+          </div>
           {/* Oxblood wash + dark foot for the caption */}
           <div className="absolute inset-0 bg-lux-oxblood opacity-40 mix-blend-multiply" />
           <div
@@ -153,4 +161,5 @@ export const CardStack: React.FC<CardStackProps> = ({ step, matched, color }) =>
       />
     )}
   </div>
-);
+  );
+};

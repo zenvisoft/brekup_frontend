@@ -49,7 +49,7 @@ export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
       <ScreenTitle
         eyebrow="About you"
         title="The basics"
-        subtitle="Matches only see your display name until you both choose to keep in touch."
+        subtitle="Your name is just for us. Matches only see a random handle, like Electric Kiwi #519."
       />
 
       <div className="flex flex-col gap-8">

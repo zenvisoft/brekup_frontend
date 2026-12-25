@@ -6,68 +6,41 @@
  *    tile you can drag to any corner, round controls sit at the bottom, and the Playground opens as a
  *    bottom sheet (90% of the screen). It stays mounted while closed, so a half-played round survives.
  *
- * The match's video is their photo for now; your own tile shows your camera if the browser allows it.
+ * Video and audio are live, through Agora or straight between the browsers (useCallConnection.ts).
  */
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Flag, Mic, MicOff, PhoneOff, ScanFace, ScreenShare, Sparkles, VolumeX, X } from 'lucide-react';
-import { Person } from './CardStack';
+import { Flag, Mic, MicOff, PhoneOff, ScanFace, ScreenShare, Sparkles, Video, VideoOff, VolumeX, X } from 'lucide-react';
+import type { CallEnded, CallSession } from '../../services/realtime';
+import { useSession } from '../../services/session';
+import { RemoteVideo } from './RemoteVideo';
+import { useCallConnection } from './useCallConnection';
 import { Playground } from './Playground';
 import { ReportDialog } from './ReportDialog';
 import { BreakupCertificate, Debate } from './BreakupCertificate';
 import { KeepInTouch } from './KeepInTouch';
 
-/** Your camera while `on`; stops the tracks (camera light off) when turned off or on leaving. */
-const useCamera = (on: boolean) => {
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const [failed, setFailed] = useState(false);
-
+/** Seconds left on the three-minute fuse. The backend ends the call; this only shows the time. */
+const useCountdown = (startedAt: number | null, total: number) => {
+  const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (!on || !navigator.mediaDevices?.getUserMedia) {
-      if (!navigator.mediaDevices?.getUserMedia) setFailed(true);
-      return;
-    }
-    let cancelled = false;
-    let current: MediaStream | null = null;
-    // TODO(backend): the call SDK will own the local tracks (with audio); this is a preview only.
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: 'user' }, audio: false })
-      .then((s) => {
-        if (cancelled) return s.getTracks().forEach((t) => t.stop());
-        current = s;
-        setStream(s);
-        setFailed(false);
-      })
-      .catch(() => setFailed(true));
-    return () => {
-      cancelled = true;
-      current?.getTracks().forEach((t) => t.stop());
-      setStream(null);
-    };
-  }, [on]);
-
-  return { stream, failed };
-};
-
-const useElapsed = () => {
-  const [sec, setSec] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => setSec((s) => s + 1), 1000);
+    if (startedAt === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, []);
-  return {
-    sec,
-    label: `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`,
-  };
+  }, [startedAt]);
+  const left = startedAt === null ? total : Math.min(total, Math.max(0, Math.ceil(total - (now - startedAt) / 1000)));
+  return `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
 };
 
 export interface LiveCallProps {
-  person: Person;
+  session: CallSession;
   /** The match's video tile. */
   remoteRef: React.Ref<HTMLDivElement>;
   /** True while the call is still being revealed (holds off the photo's breathing motion). */
   entering: boolean;
   onSkip: () => void;
   onEnd: () => void;
+  /** Sends the report and leaves the call. */
+  onReport: (report: { reason: string; context: string }) => Promise<void>;
 }
 
 /** Round call button (WhatsApp-style), hairline ring. Active (e.g. muted) fills champagne. */
@@ -102,6 +75,14 @@ const LiveMark: React.FC<{ size?: number }> = ({ size = 7 }) => (
 
 type Corner = 'tl' | 'tr' | 'bl' | 'br';
 
+/** Puts your camera in a video element. Muted in code and started by hand, because iPhones can ignore the attributes. */
+const showSelf = (el: HTMLVideoElement | null, stream: MediaStream) => {
+  if (!el || el.srcObject === stream) return;
+  el.muted = true;
+  el.srcObject = stream;
+  el.play().catch(() => {});
+};
+
 /**
  * Your own camera as a small floating tile over their video, like a phone call.
  * Drag it anywhere and it settles in the nearest corner; arrow keys move it between corners.
@@ -110,11 +91,12 @@ type Corner = 'tl' | 'tr' | 'bl' | 'br';
 const SelfTile: React.FC<{
   stream: MediaStream | null;
   failed: boolean;
+  cameraOn: boolean;
   muted: boolean;
   faceStyle: React.CSSProperties;
   boundsRef: React.RefObject<HTMLElement>;
   style?: React.CSSProperties;
-}> = ({ stream, failed, muted, faceStyle, boundsRef, style }) => {
+}> = ({ stream, failed, cameraOn, muted, faceStyle, boundsRef, style }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [corner, setCorner] = useState<Corner>('br');
   const [box, setBox] = useState({ W: 0, H: 0, w: 0, h: 0 });
@@ -124,7 +106,8 @@ const SelfTile: React.FC<{
   const dragRef = useRef<{ x: number; y: number } | null>(null);
 
   // Track the stage and tile sizes (the stage narrows when the Playground drawer opens).
-  useLayoutEffect(() => {
+  // Not useLayoutEffect: that runs before the stage around us has its ref, so the tile would stay hidden.
+  useEffect(() => {
     const b = boundsRef.current;
     const t = ref.current;
     if (!b || !t) return;
@@ -208,13 +191,13 @@ const SelfTile: React.FC<{
         transition: drag || firstPlacement ? 'none' : 'left 450ms cubic-bezier(0.22,1,0.36,1), top 450ms cubic-bezier(0.22,1,0.36,1)',
       }}
     >
-      {stream ? (
+      {stream && !failed && cameraOn ? (
         <video
           autoPlay
           muted
           playsInline
           ref={(el) => {
-            if (el && el.srcObject !== stream) el.srcObject = stream;
+            showSelf(el, stream);
           }}
           className="pointer-events-none h-full w-full object-cover"
           style={{ transform: 'scaleX(-1)', ...faceStyle }}
@@ -225,7 +208,7 @@ const SelfTile: React.FC<{
             <div className="grid h-12 w-12 place-items-center rounded-full border border-lux-champagne bg-lux-oxblood font-lux-display text-[17px] italic text-lux-champagne sm:h-14 sm:w-14">
               You
             </div>
-            <span className="font-lux-label text-[11px] leading-tight text-lux-taupe">{failed ? 'Camera off' : 'Starting…'}</span>
+            <span className="font-lux-label text-[11px] leading-tight text-lux-taupe">{failed || !cameraOn ? 'Camera off' : 'Starting…'}</span>
           </div>
         </div>
       )}
@@ -272,15 +255,18 @@ const useWide = () => {
   return wide;
 };
 
-export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering, onSkip, onEnd }) => {
+export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering, onSkip, onEnd, onReport }) => {
+  const { me } = useSession();
+  const person = { name: session.partner.handle, tag: `${session.partner.vibe} · ${session.partner.language}` };
   const [muted, setMuted] = useState(false);
+  const [cameraOn, setCameraOn] = useState(true);
   // Report popup, plus the protections it turns on while you decide (your device only).
   const [reportOpen, setReportOpen] = useState(false);
   const [blurFaces, setBlurFaces] = useState(false);
   const [muteAudio, setMuteAudio] = useState(false);
   const openReport = () => {
     setBlurFaces(true);
-    setMuteAudio(true); // TODO(backend): mute the remote audio track locally.
+    setMuteAudio(true);
     setReportOpen(true);
   };
   const cancelReport = () => {
@@ -296,8 +282,21 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
   const [sharing, setSharing] = useState<{
     id: number;
     summary: string;
+    mine: boolean;
   } | null>(null);
-  const { sec: elapsedSec, label: elapsed } = useElapsed();
+  const { local: stream, remote, cameraProblem, retryCamera, startedAt, problem, theirCameraOff } = useCallConnection(session, muted, cameraOn);
+  const failed = cameraProblem !== null;
+  /** With no camera yet, the button asks for it again; otherwise it switches it on and off. */
+  const toggleCamera = async () => {
+    if (!failed) return setCameraOn((c) => !c);
+    setCameraOn(true);
+    setCameraNote(true);
+    await retryCamera();
+  };
+  // Say why there is no camera: when the call opens, and again whenever they tap the button.
+  const [cameraNote, setCameraNote] = useState(true);
+  const connecting = startedAt === null;
+  const timeLeft = useCountdown(startedAt, session.callSeconds);
   // Debates you both voted on, and the Breakup Certificate shown when you move on.
   const [debates, setDebates] = useState<Debate[]>([]);
   const [certOpen, setCertOpen] = useState(false);
@@ -306,10 +305,21 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
   // How the call ended: Next (closing the certificate goes on to someone new) or End (closing leaves).
   const [endedBy, setEndedBy] = useState<'next' | 'end'>('next');
   const endCall = (by: 'next' | 'end') => {
+    if (connecting) return by === 'end' ? onEnd() : onSkip(); // nothing to keep in touch about yet
     setEndedBy(by);
-    setCallSec(elapsedSec);
-    setKeepOpen(true);
+    session.send('call:end');
   };
+  // Time's up, or either of you ended it: the backend says so to both, and the silent choice opens.
+  useEffect(
+    () =>
+      session.on('call:ended', (e: CallEnded) => {
+        if (!e.decide) return;
+        setReportOpen(false);
+        setCallSec(e.seconds);
+        setKeepOpen(true);
+      }),
+    [session],
+  );
 
   // A shared Feed post shows on the call for a few seconds.
   useEffect(() => {
@@ -317,8 +327,6 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
     const id = window.setTimeout(() => setSharing(null), 5000);
     return () => window.clearTimeout(id);
   }, [sharing]);
-  const { stream, failed } = useCamera(true);
-
   const wide = useWide();
 
   // Phones: Playground drawer. Closed to start, so the first thing you see is the person.
@@ -374,7 +382,8 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
   const playground = (
     <Playground
       partnerName={person.name}
-      onShare={(summary) => setSharing({ id: nextId.current++, summary })}
+      session={session}
+      onShare={(summary, mine) => setSharing({ id: nextId.current++, summary, mine })}
       onDebate={(d) => setDebates((all) => [...all, d])}
     />
   );
@@ -383,7 +392,6 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
     <style>{`
       @keyframes brkLiveIn { from { opacity: 0; transform: var(--from) } to { opacity: 1; transform: none } }
       @keyframes brkLivePulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.3 } }
-      @keyframes brkBreathe { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.03) } }
       @media (prefers-reduced-motion: reduce) { .lux-drawer { transition: none !important } }
     `}</style>
   );
@@ -394,8 +402,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
       <KeepInTouch
         open={keepOpen}
         partner={person.name}
-        partnerPhoto={person.photo}
-        youPhoto="https://i.pravatar.cc/600?img=32" // TODO(backend): your verified selfie (same placeholder as Profile)
+        session={session}
         then={endedBy}
         seconds={callSec}
         onMoveOn={(go) => {
@@ -403,7 +410,6 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
           setKeepOpen(false);
           setCertOpen(true);
         }}
-        onDismiss={() => setKeepOpen(false)}
         onContinue={(go) => {
           setKeepOpen(false);
           if (go === 'end') onEnd();
@@ -414,7 +420,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
       {/* PRD 6.3: no mutual Keep in Touch, so the call ends with the Breakup Certificate. */}
       <BreakupCertificate
         open={certOpen}
-        you="You" // TODO(backend): your anonymous handle
+        you={me?.profile.alias ?? 'You'}
         partner={person.name}
         seconds={callSec}
         debates={debates}
@@ -427,6 +433,16 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
         onClose={endedBy === 'end' ? onEnd : undefined}
       />
 
+      {cameraProblem && cameraNote && !keepOpen && (
+        <div role="alert" className="fixed left-1/2 top-24 z-40 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 border border-lux-champagne bg-lux-surface p-4 font-lux-body text-[14px] leading-relaxed text-lux-ivory shadow-2xl">
+          <VideoOff size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-lux-champagne" />
+          <span className="min-w-0 flex-1 break-words">{cameraProblem}</span>
+          <button type="button" aria-label="Close" onClick={() => setCameraNote(false)} className="-m-2 grid h-10 w-10 shrink-0 place-items-center text-lux-taupe hover:text-lux-ivory">
+            <X size={18} strokeWidth={1.5} />
+          </button>
+        </div>
+      )}
+
       <ReportDialog
         open={reportOpen}
         partnerName={person.name}
@@ -435,11 +451,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
         onBlurFaces={setBlurFaces}
         onMuteAudio={setMuteAudio}
         onCancel={cancelReport}
-        // TODO(backend): send the report to the safety team before leaving.
-        onSubmit={() => {
-          setReportOpen(false);
-          onEnd();
-        }}
+        onSubmit={onReport}
         onSkip={() => {
           cancelReport();
           onSkip();
@@ -463,12 +475,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
 
         {/* Match */}
         <div ref={remoteRef} className="relative min-h-0 overflow-hidden border border-lux-line bg-lux-surface">
-          <img
-            src={person.photo}
-            alt={`${person.name}'s video`}
-            className="h-full w-full object-cover"
-            style={{ animation: entering ? undefined : 'brkBreathe 10s ease-in-out infinite', ...faceStyle }}
-          />
+          <RemoteVideo stream={remote} name={person.name} connecting={connecting} problem={problem} cameraOff={theirCameraOff} muted={muteAudio} style={faceStyle} />
           <div
             className="absolute inset-0"
             style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--lux-onyx) 35%, transparent), transparent 30%, transparent 55%, var(--lux-onyx) 100%)' }}
@@ -494,7 +501,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
             >
               <ScreenShare size={15} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
               <span className="min-w-0">
-                <span className="block font-lux-label text-[12px] text-lux-champagne">You’re showing {person.name}</span>
+                <span className="block font-lux-label text-[12px] text-lux-champagne">{sharing.mine ? `You’re showing ${person.name}` : `${person.name} is showing you`}</span>
                 <span className="mt-0.5 block truncate text-lux-ivory">{sharing.summary}</span>
               </span>
             </div>
@@ -512,13 +519,13 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
 
         {/* You */}
         <div className="relative min-h-0 overflow-hidden border border-lux-line-soft bg-lux-surface" style={enter(150)}>
-          {stream ? (
+          {stream && !failed && cameraOn ? (
             <video
               autoPlay
               muted
               playsInline
               ref={(el) => {
-                if (el && el.srcObject !== stream) el.srcObject = stream;
+                showSelf(el, stream);
               }}
               className="h-full w-full object-cover"
               style={{ transform: 'scaleX(-1)', ...faceStyle }}
@@ -529,7 +536,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
                 <div className="grid h-24 w-24 place-items-center rounded-full border border-lux-champagne p-1.5">
                   <div className="grid h-full w-full place-items-center rounded-full bg-lux-oxblood font-lux-display text-2xl italic text-lux-champagne">You</div>
                 </div>
-                <span className="font-lux-label text-[12px] text-lux-taupe">{failed ? 'Camera unavailable' : 'Starting camera…'}</span>
+                <span className="font-lux-label text-[12px] text-lux-taupe">{failed ? 'Camera unavailable' : !cameraOn ? 'Camera off' : 'Starting camera…'}</span>
               </div>
             </div>
           )}
@@ -545,13 +552,16 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
             className="flex w-full items-center justify-between gap-2 border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_82%,transparent)] p-2 shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
             style={enter(700, 'translateY(16px)')}
           >
-            <div className="flex items-center gap-3 pl-3 pr-2" aria-label={`Call time ${elapsed}`} role="timer">
+            <div className="flex items-center gap-3 pl-3 pr-2" aria-label={`${timeLeft} left`} role="timer">
               <LiveMark size={8} />
-              <span className="font-lux-display text-[1.9rem] italic leading-none tabular-nums text-lux-ivory">{elapsed}</span>
+              <span className="font-lux-display text-[1.9rem] italic leading-none tabular-nums text-lux-ivory">{timeLeft}</span>
             </div>
             <div className="flex items-center gap-2">
               <SquareButton label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted((m) => !m)} active={muted}>
                 {muted ? <MicOff size={18} strokeWidth={1.5} /> : <Mic size={18} strokeWidth={1.5} />}
+              </SquareButton>
+              <SquareButton label={cameraOn && !failed ? 'Turn camera off' : 'Turn camera on'} onClick={toggleCamera} active={!cameraOn || failed}>
+                {cameraOn && !failed ? <Video size={18} strokeWidth={1.5} /> : <VideoOff size={18} strokeWidth={1.5} />}
               </SquareButton>
               <SquareButton label="Report" onClick={openReport} active={reportOpen}>
                 <Flag size={18} strokeWidth={1.5} />
@@ -581,12 +591,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
       {/* Stage: their video fills it */}
       <div ref={stageRef} className="absolute inset-0">
         <div ref={remoteRef} className="absolute inset-0 overflow-hidden bg-lux-surface">
-          <img
-            src={person.photo}
-            alt={`${person.name}'s video`}
-            className="h-full w-full object-cover"
-            style={{ animation: entering ? undefined : 'brkBreathe 12s ease-in-out infinite', ...faceStyle }}
-          />
+          <RemoteVideo stream={remote} name={person.name} connecting={connecting} problem={problem} cameraOff={theirCameraOff} muted={muteAudio} style={faceStyle} />
           {/* Shade top and bottom so the name and controls read on any footage */}
           <div
             className="absolute inset-0"
@@ -603,8 +608,8 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
             <div className="flex items-center gap-2.5 font-lux-label text-[12px] text-lux-ivory">
               <LiveMark /> Live
               <span className="text-lux-taupe">·</span>
-              <span role="timer" aria-label={`Call time ${elapsed}`} className="tabular-nums text-lux-ivory">
-                {elapsed}
+              <span role="timer" aria-label={`${timeLeft} left`} className="tabular-nums text-lux-ivory">
+                {timeLeft}
               </span>
             </div>
             <div className="mt-2.5 truncate font-lux-display text-[2rem] italic leading-none text-lux-ivory sm:text-[2.6rem]">{person.name}</div>
@@ -623,20 +628,23 @@ export const LiveCall: React.FC<LiveCallProps> = ({ person, remoteRef, entering,
           >
             <ScreenShare size={16} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
             <span className="min-w-0">
-              <span className="block font-lux-label text-[11px] text-lux-champagne">You’re showing {person.name}</span>
+              <span className="block font-lux-label text-[11px] text-lux-champagne">{sharing.mine ? `You’re showing ${person.name}` : `${person.name} is showing you`}</span>
               <span className="mt-0.5 block truncate text-[13px] text-lux-ivory">{sharing.summary}</span>
             </span>
           </div>
         )}
 
         {/* You: a small floating tile. Drag it to any corner, like on a phone call. */}
-        <SelfTile stream={stream} failed={failed} muted={muted} faceStyle={faceStyle} boundsRef={stageRef} style={enter(250, 'translateY(16px)')} />
+        <SelfTile stream={stream} failed={failed} cameraOn={cameraOn} muted={muted} faceStyle={faceStyle} boundsRef={stageRef} style={enter(250, 'translateY(16px)')} />
 
         {/* Controls: a row of round buttons, bottom centre */}
         <div className="absolute inset-x-0 bottom-0 flex justify-center px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8" style={enter(600, 'translateY(16px)')}>
           <div className="flex items-center gap-3 border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_70%,transparent)] p-2.5 shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:gap-4 sm:p-3">
             <RoundButton label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted((m) => !m)} active={muted}>
               {muted ? <MicOff size={20} strokeWidth={1.5} /> : <Mic size={20} strokeWidth={1.5} />}
+            </RoundButton>
+            <RoundButton label={cameraOn && !failed ? 'Turn camera off' : 'Turn camera on'} onClick={toggleCamera} active={!cameraOn || failed}>
+              {cameraOn && !failed ? <Video size={20} strokeWidth={1.5} /> : <VideoOff size={20} strokeWidth={1.5} />}
             </RoundButton>
             <button
               type="button"

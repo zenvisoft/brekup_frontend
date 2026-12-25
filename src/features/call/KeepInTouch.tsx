@@ -15,14 +15,13 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { BookmarkPlus, DoorOpen, Hand, Heart, HeartCrack, Lock, PhoneOff, Shuffle, X } from 'lucide-react';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 import { Popup } from './Popup';
-const WINDOW = 5; // seconds
-// TODO: temporarily paused while the popup is being designed. Set to false to bring the 5-second clock back.
-const TIMER_PAUSED = true;
+import type { CallSession } from '../../services/realtime';
 
 const duration = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 export interface KeepInTouchProps {
   open: boolean;
+  session: CallSession;
   partner: string;
   /** Call length in seconds. */
   seconds: number;
@@ -38,8 +37,6 @@ export interface KeepInTouchProps {
   youPhoto?: string;
   /** Where Escape or a click outside goes from a result: how the call was ended. */
   then?: 'next' | 'end';
-  /** Temporary: close the popup and go back to the call without deciding. */
-  onDismiss?: () => void;
 }
 
 const EASE = 'cubic-bezier(0.22,1,0.36,1)';
@@ -111,7 +108,7 @@ const AvatarCard: React.FC<{ name: string; photo?: string; tilt: number; hidden?
 type Phase = 'deciding' | 'waiting' | 'matched' | 'brokeup';
 
 /** Thin draining champagne ring with the seconds left in the middle. */
-const Countdown: React.FC<{ left: number; running: boolean }> = ({ left, running }) => {
+const Countdown: React.FC<{ left: number; total: number; running: boolean }> = ({ left, total, running }) => {
   const r = 28;
   const c = 2 * Math.PI * r;
   return (
@@ -126,7 +123,7 @@ const Countdown: React.FC<{ left: number; running: boolean }> = ({ left, running
           stroke="var(--lux-champagne)"
           strokeWidth="1.5"
           strokeDasharray={c}
-          style={{ strokeDashoffset: running ? c : 0, transition: running ? `stroke-dashoffset ${WINDOW}s linear` : 'none' }}
+          style={{ strokeDashoffset: running ? c : 0, transition: running ? `stroke-dashoffset ${total}s linear` : 'none' }}
         />
       </svg>
       <span className="font-lux-display text-[1.5rem] italic leading-none tabular-nums text-lux-ivory sm:text-[2rem]">{left}</span>
@@ -169,11 +166,11 @@ const Choice: React.FC<{ icon: React.ElementType; title: string; note: string; p
     </span>
   </button>
 );
-export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds, onMoveOn, onContinue, onDismiss, partnerPhoto, youPhoto, then = 'next' }) => {
+export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, session, partner, seconds, onMoveOn, onContinue, partnerPhoto, youPhoto, then = 'next' }) => {
   const titleId = useId();
   const descId = useId();
   const [phase, setPhase] = useState<Phase>('deciding');
-  const [left, setLeft] = useState(WINDOW);
+  const [left, setLeft] = useState(session.keepSeconds);
   const [running, setRunning] = useState(false);
   // The parent re-renders every second (call clock), so keep the latest callback in a ref; timers then don't reset.
   const moveOn = useRef(onMoveOn);
@@ -183,39 +180,47 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
   useEffect(() => {
     if (!open) return;
     setPhase('deciding');
-    setLeft(WINDOW);
+    setLeft(session.keepSeconds);
     setRunning(false);
-    if (TIMER_PAUSED) return;
     const start = requestAnimationFrame(() => requestAnimationFrame(() => setRunning(true)));
     const id = window.setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => {
       cancelAnimationFrame(start);
       window.clearInterval(id);
     };
-  }, [open]);
+  }, [open, session.keepSeconds]);
 
-  // Clock ran out: undecided means move on, and so does still waiting on them (they never answered).
-  useEffect(() => {
-    if (!open || left > 0 || phase === 'matched' || phase === 'brokeup') return;
+  /** Move on: the backend hears a no (silence counts as one too). */
+  const decline = () => {
+    session.send('call:choice', { keep: false });
     moveOn.current();
+  };
+
+  // Clock ran out while undecided: that means move on.
+  useEffect(() => {
+    if (!open || left > 0 || phase !== 'deciding') return;
+    decline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, open, phase]);
 
-  const keep = () => setPhase('waiting'); // TODO(backend): POST the private choice.
+  const keep = () => {
+    session.send('call:choice', { keep: true });
+    setPhase('waiting');
+  };
 
-  // Waiting on them: the loader stays up until they tap too.
-  // TODO(backend): listen for the other person's choice; mocked as a coin flip after a short think.
+  // The backend answers once both have chosen, or when their time is up. Only a mutual yes is a match.
+  useEffect(() => session.on('call:result', ({ mutual }) => setPhase((p) => (p === 'waiting' ? (mutual ? 'matched' : 'brokeup') : p))), [session]);
+  // Safety net if the connection dropped while waiting.
   useEffect(() => {
     if (!open || phase !== 'waiting') return;
-    const id = window.setTimeout(() => {
-      setPhase(Math.random() < 0.5 ? 'matched' : 'brokeup');
-    }, 1800 + Math.random() * 1400);
+    const id = window.setTimeout(() => setPhase('brokeup'), (session.keepSeconds + 8) * 1000);
     return () => window.clearTimeout(id);
-  }, [open, phase]);
+  }, [open, phase, session.keepSeconds]);
 
   return (
     <Popup
       open={open}
-      onClose={phase === 'matched' ? () => onContinue(then) : phase === 'brokeup' ? () => onMoveOn(then) : () => onMoveOn()}
+      onClose={phase === 'matched' ? () => onContinue(then) : phase === 'brokeup' ? () => onMoveOn(then) : phase === 'deciding' ? decline : () => onMoveOn()}
       labelledBy={titleId}
       describedBy={descId}
       width={860}
@@ -223,18 +228,6 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
       className="p-6 sm:p-14"
     >
       <style>{KIT_CSS}</style>
-
-      {/* TODO: temporary close button, until the flow settles. */}
-      {onDismiss && (
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Close"
-          className="absolute right-5 top-5 z-10 grid h-10 w-10 place-items-center border border-lux-line-soft text-lux-taupe transition-colors duration-300 hover:border-lux-champagne hover:text-lux-champagne"
-        >
-          <X size={17} strokeWidth={1.5} />
-        </button>
-      )}
 
       {phase !== 'deciding' ? (
         <div className="flex flex-col items-center py-2 text-center">
@@ -326,19 +319,19 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
         </div>
       ) : (
         <>
-          <div className={`flex items-center justify-between gap-3 sm:items-start sm:gap-4 ${onDismiss ? 'pr-12' : ''}`}>
+          <div className={`flex items-center justify-between gap-3 sm:items-start sm:gap-4 `}>
             <span className="inline-flex items-center gap-2 whitespace-nowrap border border-lux-line-soft px-3 py-1.5 font-lux-label text-[11px] text-lux-taupe sm:text-[12px]">
               <PhoneOff size={12} strokeWidth={1.5} /> Call ended · <span className="tabular-nums text-lux-ivory">{duration(seconds)}</span>
             </span>
             {/* Desktop: the ring sits top-right */}
             <div className="hidden sm:block">
-              <Countdown left={left} running={running} />
+              <Countdown left={left} total={session.keepSeconds} running={running} />
             </div>
           </div>
 
           {/* Phones: the ring sits above the heading, left-aligned (only one of the two is ever shown) */}
           <div className="mt-6 sm:hidden">
-            <Countdown left={left} running={running} />
+            <Countdown left={left} total={session.keepSeconds} running={running} />
           </div>
 
           <h2 id={titleId} className="mt-5 font-lux-display text-[2.1rem] uppercase leading-[0.95] tracking-[-0.035em] sm:-mt-3 sm:text-[4rem] sm:leading-[0.93] sm:tracking-[-0.04em]">
@@ -352,7 +345,7 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
 
           <div className="mt-6 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-4">
             <Choice icon={BookmarkPlus} title="Keep in touch" note="Swap memes and notes in your Rolodex. No free-form DMs." primary onClick={keep} />
-            <Choice icon={Hand} title="Move on" note="Grab a breakup certificate and meet someone new." onClick={() => onMoveOn()} />
+            <Choice icon={Hand} title="Move on" note="Grab a breakup certificate and meet someone new." onClick={decline} />
           </div>
 
           <p className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-lux-label text-[11px] text-lux-taupe sm:mt-8 sm:text-[12px]">
@@ -362,4 +355,4 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, partner, seconds
       )}
     </Popup>
   );
-};
+};

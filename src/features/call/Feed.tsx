@@ -1,13 +1,16 @@
 /**
  * Feed: the second Playground tab, in two views.
- *  - Yours: posts you liked on your connected social accounts. "Show" puts one on the call.
- *  - Shared: everything that's been shown on this call, newest first.
+ *  - Yours: posts you can show. A starter set from the backend until social accounts can be connected.
+ *    "Show" puts one on both screens.
+ *  - Shared: everything either of you has shown on this call, newest first. Theirs can be stolen.
  * Luxury theme: hairline cards on onyx, cards fade up gently as they scroll into view.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { type LucideIcon, Archive, Check, Heart, Instagram, Music, Play, ScreenShare, Twitter, Youtube } from 'lucide-react';
 import { HairlineTabs } from './Playground';
-import { readVault, saveToVault } from '../vault/vaultStore';
+import { http, messageOf } from '../../services/api';
+import type { CallSession } from '../../services/realtime';
+import { fetchVault, stealPost } from '../vault/vaultStore';
 
 export type Source = 'instagram' | 'youtube' | 'x' | 'spotify';
 type View = 'yours' | 'shared';
@@ -32,17 +35,6 @@ export const SOURCES: Record<Source, { label: string; Icon: LucideIcon; tint: st
   x: { label: 'X', Icon: Twitter, tint: '#e7e7e7' },
   spotify: { label: 'Spotify', Icon: Music, tint: '#1ed760' },
 };
-
-// TODO(backend): posts the member saved or liked on their connected accounts.
-// Placeholder pictures from picsum.photos.
-const POSTS: Post[] = [
-  { id: 'p2', source: 'spotify', handle: 'Your on-repeat', time: 'today', text: 'Can’t stop playing this one.', track: { title: 'Midnight Static', artist: 'The Night Walkers' }, media: 'https://picsum.photos/seed/brk-vinyl/300/300' },
-  { id: 'p4', source: 'youtube', handle: 'Slow Living', time: '1d', text: 'A 10-minute walk through a rainy Tokyo night', media: 'https://picsum.photos/seed/brk-rain/640/360' },
-  { id: 'p1', source: 'instagram', handle: 'ilovebadmovies', time: '2h', text: 'Ranked every Sharknado poster. Number 4 will upset you.', media: 'https://picsum.photos/seed/brk-poster/640/420', likes: '1.2k' },
-  { id: 'p6', source: 'instagram', handle: 'plantdad.diaries', time: '3d', text: 'My monstera finally put out a new leaf and I am unwell about it.', media: 'https://picsum.photos/seed/brk-plant/640/640', likes: '640' },
-  { id: 'p3', source: 'x', handle: 'hottakesdaily', time: '5h', text: 'Pineapple on pizza is fine. Pineapple on a burger is a crime and I will not be taking questions.', likes: '3.4k' },
-  { id: 'p7', source: 'x', handle: 'tinyobservations', time: '8h', text: 'The best part of any trip is the snack you buy at the station before you leave.', likes: '882' },
-];
 
 /** Cards fade up as they scroll into view (and again when scrolled back down to). */
 const SCROLL_CSS = `
@@ -99,39 +91,58 @@ const Reveal: React.FC<{ root: HTMLElement | null; delay: number; children: Reac
 
 export interface FeedProps {
   partnerName: string;
-  /** Put a post up on the call for both of you. */
-  onShare: (summary: string) => void;
+  session: CallSession;
+  /** A post went up on the call for both of you; `mine` when you shared it. */
+  onShare: (summary: string, mine: boolean) => void;
 }
 
-export const Feed: React.FC<FeedProps> = ({ partnerName, onShare }) => {
+export const Feed: React.FC<FeedProps> = ({ partnerName, session, onShare }) => {
+  const [library, setLibrary] = useState<Post[]>([]);
   const [view, setView] = useState<View>('yours');
-  // TODO(backend): posts the partner shows arrive over the call's data channel and join this list.
-  const [shared, setShared] = useState<string[]>([]); // post ids, newest first
+  const [shared, setShared] = useState<{ post: Post; mine: boolean }[]>([]); // newest first
+  const [error, setError] = useState<string | null>(null);
   const [liked, setLiked] = useState<Set<string>>(new Set());
-  const [stolen, setStolen] = useState<Set<string>>(() => new Set(readVault<Post>().map((p) => p.id)));
+  const [stolen, setStolen] = useState<Set<string>>(new Set()); // post ids already in your Vault
   const rootRef = useRef<HTMLDivElement>(null);
   // The Playground panel around the Feed is what actually scrolls.
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   useEffect(() => setScroller(rootRef.current?.parentElement ?? null), []);
 
-  const posts = useMemo(() => {
-    return view === 'shared'
-      ? shared.map((id) => POSTS.find((p) => p.id === id)!).filter(Boolean)
-      : POSTS.filter((p) => !shared.includes(p.id));
-  }, [view, shared]);
+  useEffect(() => {
+    http.get<Post[]>('/feed').then(setLibrary).catch((e) => setError(messageOf(e)));
+    fetchVault().then((v) => setStolen(new Set(v.map((i) => i.postId)))).catch(() => {});
+  }, []);
+
+  const posts = useMemo(
+    () =>
+      view === 'shared'
+        ? shared.map((s) => ({ ...s.post, mine: s.mine }))
+        : library.filter((p) => !shared.some((s) => s.mine && s.post.id === p.id)).map((p) => ({ ...p, mine: true })),
+    [view, shared, library],
+  );
 
   const summary = (p: Post) => `${SOURCES[p.source].label} · ${p.track ? p.track.title : p.handle}`;
 
-  const share = (p: Post) => {
-    // TODO(backend): send over the call's data channel so it opens on the partner's screen too.
-    setShared((s) => [p.id, ...s.filter((id) => id !== p.id)]);
-    onShare(summary(p));
+  const show = (post: Post, mine: boolean) => {
+    setShared((s) => [{ post, mine }, ...s.filter((x) => x.post.id !== post.id || x.mine !== mine)]);
+    onShare(summary(post), mine);
   };
+  const share = (p: Post) => {
+    session.send('call:share', { postId: p.id });
+    show(p, true);
+  };
+  useEffect(
+    () => session.on('call:share', ({ post }) => show(post, false)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session],
+  );
 
-  // Steal: keep a shared post in your Meme Vault.
+  // Steal: keep something they showed you in your Meme Vault.
   const steal = (p: Post) => {
-    saveToVault({ ...p, from: partnerName });
-    setStolen((s) => new Set(s).add(p.id));
+    setError(null);
+    stealPost(session.callId, p.id)
+      .then(() => setStolen((s) => new Set(s).add(p.id)))
+      .catch((e) => setError(messageOf(e)));
   };
 
   const toggleLike = (id: string) =>
@@ -170,14 +181,16 @@ export const Feed: React.FC<FeedProps> = ({ partnerName, onShare }) => {
         />
       </div>
 
-      {posts.length === 0 && (
+      {error && <p role="alert" className="text-center text-[13px] text-lux-garnet-light">{error}</p>}
+
+      {posts.length === 0 && (view === 'shared' || library.length > 0) && (
         <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
           <span aria-hidden="true" className="h-2.5 w-2.5 rotate-45 border border-lux-champagne" />
           <p className="font-lux-display text-xl italic text-lux-ivory">
             {view === 'shared' ? 'Nothing shared yet' : 'You’ve shown them everything'}
           </p>
           <p className="text-sm text-lux-taupe">
-            {view === 'shared' ? `Tap “Show ${partnerName}” on one of your posts and it lands here.` : 'Everything you showed is in Shared.'}
+            {view === 'shared' ? `Show ${partnerName} a post, or wait for theirs. Both land here.` : 'Everything you showed is in Shared.'}
           </p>
         </div>
       )}
@@ -188,13 +201,13 @@ export const Feed: React.FC<FeedProps> = ({ partnerName, onShare }) => {
         const inShared = view === 'shared';
         const isStolen = stolen.has(p.id);
         return (
-          <Reveal key={`${view}-${p.id}`} root={scroller} delay={Math.min(i, 4) * 90}>
+          <Reveal key={`${view}-${p.mine}-${p.id}`} root={scroller} delay={Math.min(i, 4) * 90}>
             <article className="border border-lux-line-soft bg-lux-onyx transition-colors duration-300 hover:border-lux-line">
               <header className="flex items-center gap-2 px-4 pt-4 text-xs">
                 <span className="min-w-0 truncate font-lux-label text-[12px] text-lux-ivory">{p.handle}</span>
                 <span className="shrink-0 text-lux-taupe">{p.time}</span>
                 <span className="ml-auto flex shrink-0 items-center gap-2">
-                  {inShared && <span className="border border-lux-champagne px-1.5 py-0.5 font-lux-label text-[11px] text-lux-champagne">You showed</span>}
+                  {inShared && <span className="border border-lux-champagne px-1.5 py-0.5 font-lux-label text-[11px] text-lux-champagne">{p.mine ? 'You showed' : 'They showed'}</span>}
                   <span className="flex items-center gap-1.5 font-lux-label text-[11px] text-lux-taupe" title={label}>
                     <Icon size={12} strokeWidth={1.5} className="shrink-0" />
                     {label}
@@ -254,7 +267,7 @@ export const Feed: React.FC<FeedProps> = ({ partnerName, onShare }) => {
                   <Heart size={15} strokeWidth={1.5} fill={isLiked ? 'currentColor' : 'none'} />
                   {p.likes}
                 </button>
-                {inShared ? (
+                {inShared ? !p.mine && (
                   <button
                     type="button"
                     onClick={() => steal(p)}
@@ -271,7 +284,7 @@ export const Feed: React.FC<FeedProps> = ({ partnerName, onShare }) => {
                     className="ml-auto flex items-center gap-2 bg-lux-garnet px-3 py-2 font-lux-label text-[12px] text-lux-ivory transition-colors duration-300 hover:bg-lux-garnet-hover"
                   >
                     <ScreenShare size={13} strokeWidth={1.5} />
-                    Show {partnerName}
+                    Show them
                   </button>
                 )}
               </footer>
@@ -280,10 +293,10 @@ export const Feed: React.FC<FeedProps> = ({ partnerName, onShare }) => {
         );
       })}
 
-      {/* TODO: link to account settings once connecting accounts exists. */}
+      {/* TODO: the member's own liked posts, once connecting accounts exists. */}
       <p className="px-2 pb-1 text-center text-[11px] text-lux-taupe">
-        {view === 'yours' ? 'Posts you liked on your connected accounts. Only you can see these until you show one.' : `Posts shown on this call, newest first.`}
+        {view === 'yours' ? 'Conversation starters. They only appear on their screen when you show one.' : `Posts shown on this call, newest first.`}
       </p>
     </div>
   );
-};
+};

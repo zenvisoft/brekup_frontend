@@ -1,8 +1,9 @@
 # Onboarding flow: frontend handoff
 
 Source of truth: the FigJam board **Breakup** (onboarding flow, S1–S14).
-The frontend is **UI only**. Every backend touchpoint is a stubbed async function in
-`src/services/onboarding/onboardingService.ts`, marked `TODO(backend)`.
+Every step talks to the backend (`../brekup_backend`) through `src/services/onboarding/onboardingService.ts`.
+SMS and the selfie check are simulated there until real providers are connected. Google sign-in is real once its keys are
+in the backend's `.env` (steps in `brekup_backend/README.md`).
 
 ## Where things live
 
@@ -12,8 +13,8 @@ The frontend is **UI only**. Every backend touchpoint is a stubbed async functio
 | `src/features/onboarding/screens/*` | One presentational component per screen (props in, callbacks out) |
 | `src/features/onboarding/components/ui.tsx` | Shared UI primitives (buttons, inputs, chips, banners) |
 | `src/features/onboarding/types.ts` | Types for the flow, which double as the API contract |
-| `src/services/onboarding/onboardingService.ts` | **Replace these bodies with real API calls** |
-| `src/services/onboarding/mockScenario.ts` | Dev-only mock switches. Delete once the backend is live |
+| `src/services/onboarding/onboardingService.ts` | All onboarding API calls |
+| `src/services/onboarding/mockScenario.ts` | No longer used. Safe to delete |
 | `src/features/onboarding/components/DevScenarioPanel.tsx` | Dev-only panel (hidden in production builds) |
 | `src/constants/onboardingOptions.ts` | Languages, interests, community rules, vibe zones (mock config) |
 
@@ -55,14 +56,12 @@ call the container's `routeStatus(status)` when an update arrives.
 >
 > **No date-of-birth question.** The app never asks for a birthday. Age relies on the 18+ declaration checkbox, plus a silent `submitAgeGate` when Google shares a birthday (People API `user.birthday.read`; Apple never shares one). Under-18s who tick the box are only caught later by the scoring engine’s “suspected minor → ID verification” branch. This is a deliberate product decision that departs from FigJam S3; confirm it with whoever owns safety and compliance.
 
-## Open questions for backend
-1. Invite link format: `?invite=CODE` is assumed. A path such as `/i/CODE` would need a router change.
-2. Liveness SDK vendor. `SelfieLivenessScreen` has a placeholder camera viewport to swap out.
-3. Session restore: after an app restart, the app should open on the applicant's current status screen
-   (waitlist, under review, and so on). This needs a `GET /me` endpoint that returns the onboarding state.
-4. Sign-in flow for existing members (`ExistingAccountScreen` → `onSignIn`).
-5. Server-side validation must repeat every client check: age, name length, 3–5 interests, at least one language.
+## Still open
+1. Liveness SDK vendor. `SelfieLivenessScreen` has a placeholder camera viewport to swap out; no photo is taken today.
+2. Apple sign-in needs an Apple developer account. Google does not ask for a birthday (that needs Google's app review), so
+   age still relies on the 18+ declaration.
+3. Waitlist notifications are saved as preferences but nothing is sent yet.
 
-## Previewing branches without a backend
-Run `npm run dev` and use the **DEV** button in the bottom-right corner to choose mock outcomes
-(invite, identity, liveness, decision) or jump to any screen. OTP `000000` simulates a wrong code.
+## Previewing screens
+Run both projects (see `brekup_backend/README.md`). The **DEV** button in the bottom-right corner jumps to any screen
+for a design check. To reach the review states for real, use the admin console at `/admin`.

@@ -2,12 +2,13 @@
  * Playground: the centre panel of a live call (between the two videos), in two tabs.
  *  - Together (default): small things to do together so the conversation never stalls:
  *    a swipeable debate deck and a "this or that" quick pick, one game at a time.
- *  - Feed: posts you both liked on your connected social accounts, ready to show each other.
+ *  - Feed: posts ready to show each other.
  *
  * Luxury theme: spaced-capital tabs with a sliding champagne hairline, hairline cards,
  * Playfair italic for the words that matter. Still light-hearted in its copy, just quieter in its looks.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { CallSession } from '../../services/realtime';
 import { IcebreakerDeck } from './IcebreakerDeck';
 import type { Debate } from './BreakupCertificate';
 import { Feed } from './Feed';
@@ -31,8 +32,9 @@ const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
 export interface PlaygroundProps {
   partnerName: string;
-  /** A Feed post was put on screen for both of you. */
-  onShare: (summary: string) => void;
+  session: CallSession;
+  /** A Feed post was put on screen for both of you; `mine` when you shared it. */
+  onShare: (summary: string, mine: boolean) => void;
   /** Both of you voted on a debate (feeds the Breakup Certificate). */
   onDebate?: (debate: Debate) => void;
 }
@@ -131,7 +133,7 @@ const Sparkle: React.FC = () => {
   );
 };
 
-export const Playground: React.FC<PlaygroundProps> = ({ partnerName, onShare, onDebate }) => {
+export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, onShare, onDebate }) => {
   const [tab, setTab] = useState<Tab>('together');
   const [game, setGame] = useState<Game>('icebreaker');
   const [pairIdx, setPairIdx] = useState(0);
@@ -143,15 +145,27 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, onShare, on
   const pick = (i: number) => {
     if (mine !== null) return;
     setMine(i);
-    // TODO(backend): the partner's real pick comes over the call's data channel.
-    window.setTimeout(() => setTheirs(Math.random() < 0.6 ? i : 1 - i), 900);
+    session.send('call:pick', { round: pairIdx, choice: i });
   };
 
-  const nextPair = () => {
-    setPairIdx((p) => p + 1);
+  const goTo = (round: number) => {
+    setPairIdx(round);
     setMine(null);
     setTheirs(null);
   };
+  const nextPair = () => {
+    session.send('call:advance', { game: 'pair', to: pairIdx + 1 });
+    goTo(pairIdx + 1);
+  };
+
+  // Their pick arrives once you have both picked; their "Next round" moves you along too.
+  useEffect(() => {
+    const off = [
+      session.on('call:pick', ({ round, theirs: t }) => round === pairIdx && setTheirs(t)),
+      session.on('call:advance', ({ game: g, to }) => g === 'pair' && to > pairIdx && goTo(to)),
+    ];
+    return () => off.forEach((f) => f());
+  }, [session, pairIdx]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
@@ -174,7 +188,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, onShare, on
         aria-labelledby="brk-tab-feed"
         className={`${tab === 'feed' ? '' : 'hidden'} min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
       >
-        <Feed partnerName={partnerName} onShare={onShare} />
+        <Feed session={session} partnerName={partnerName} onShare={onShare} />
       </div>
 
       <div
@@ -195,7 +209,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, onShare, on
           aria-labelledby="brk-game-icebreaker"
           className={`${game === 'icebreaker' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col justify-center overflow-y-auto overflow-x-hidden pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
         >
-          <IcebreakerDeck partnerName={partnerName} onDebate={onDebate} />
+          <IcebreakerDeck session={session} partnerName={partnerName} onDebate={onDebate} />
         </div>
 
         <div
@@ -233,7 +247,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, onShare, on
                         className="brk-fun bg-lux-garnet px-1.5 py-0.5 font-lux-label text-[11px] text-lux-ivory"
                         style={{ animation: `brkFadeUp 400ms ${EASE} both` }}
                       >
-                        {partnerName}
+                        Them
                       </span>
                     )}
                   </span>

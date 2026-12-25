@@ -33,7 +33,7 @@ export const ExistingAccountScreen: React.FC<ExistingAccountScreenProps> = ({ ma
       />
     )}
     <BottomActions>
-      {/* TODO(backend): sign-in flow (reuse S4 methods) → restore session → Home or current application status */}
+      {/* The code already signed them in; this loads their account. */}
       <Button onClick={onSignIn}>Sign in</Button>
     </BottomActions>
   </>

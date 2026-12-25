@@ -7,6 +7,8 @@
  */
 import React, { useRef, useState } from 'react';
 import { BatteryLow, Coffee, Zap } from 'lucide-react';
+import { http } from '../../services/api';
+import { useSession } from '../../services/session';
 import { VibeKnob, zoneFor } from '../vibe/VibeKnob';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 import { VibeBackdrop } from './VibeBackdrop';
@@ -39,10 +41,13 @@ const LiveDiamond: React.FC = () => (
 );
 
 export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 50, onStartMatching }) => {
-  // TODO(backend): load the member's saved vibe (GET /me) and save on change (PUT /me/vibe { value }).
   const [vibe, setVibe] = useState(initialVibe);
-  // TODO(backend): live count of members online (GET /lounge/stats or a websocket).
-  const onlineCount = 128;
+  const { online, update } = useSession();
+  /** Remembered for next time; not worth an error message if it fails. */
+  const saveVibe = (value: number) => {
+    update((m) => ({ ...m, vibe: value }));
+    http.put('/me/vibe', { value }).catch(() => {});
+  };
 
   const zone = zoneFor(vibe);
   const ZoneIcon = ZONE_ICON[zone.color as keyof typeof ZONE_ICON] ?? Coffee;
@@ -96,7 +101,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
           <p className="mt-4 flex items-center gap-3 font-lux-label text-[11px] text-lux-taupe sm:mt-5 sm:text-[12px]">
             <LiveDiamond />
             <span>
-              <span className="tabular-nums text-lux-ivory">{onlineCount.toLocaleString()}</span> members in the lounge
+              <span className="tabular-nums text-lux-ivory">{online?.toLocaleString() ?? '…'}</span> {online === 1 ? 'member' : 'members'} in the lounge
             </span>
           </p>
         </div>
@@ -122,7 +127,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
         <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-7 px-5 sm:flex-row sm:items-end sm:justify-between sm:px-8">
           <div className="flex w-[min(74vw,320px)] flex-col items-center self-center sm:self-start">
             <div ref={humpRef} className="relative -mb-[calc(min(74vw,320px)*0.1)] -mt-[min(34vw,140px)] w-[min(74vw,320px)]">
-              <VibeKnob value={vibe} onChange={setVibe} variant="lux" />
+              <VibeKnob value={vibe} onChange={setVibe} onCommit={saveVibe} variant="lux" />
               {/* Arc end labels */}
               <span className="absolute bottom-[6%] left-0 hidden -translate-x-[30%] items-center gap-2 font-lux-label text-[12px] text-lux-taupe sm:flex">
                 <BatteryLow size={13} strokeWidth={1.5} /> Low battery

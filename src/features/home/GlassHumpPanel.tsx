@@ -5,7 +5,7 @@
  *
  * Render it as the first child of the (position: relative) panel; pass the hump element's ref.
  */
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface Shape {
   top: number; // px above the panel top where the hump starts (negative)
@@ -28,7 +28,7 @@ export const GlassHumpPanel: React.FC<{
   const lux = variant === 'lux';
   const [shape, setShape] = useState<Shape | null>(null);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const panel = panelRef.current;
     const hump = humpRef.current;
     if (!panel || !hump) return;

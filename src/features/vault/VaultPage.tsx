@@ -29,32 +29,15 @@ import type { AppPage } from '../shell/TopNav';
 import { FluidGlow } from '../call/FluidGlow';
 import { Popup } from '../call/Popup';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
-import { type Post, type Source, SOURCES } from '../call/Feed';
-import { readVault, removeFromVault, VAULT_CAPACITY } from './vaultStore';
+import { type Source, SOURCES } from '../call/Feed';
+import { Watermark } from '../../components/common/Watermark';
+import { http, messageOf } from '../../services/api';
+import { useSession } from '../../services/session';
+import { fetchVault, releaseItem, VAULT_CAPACITY, type VaultItem } from './vaultStore';
 
 const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
-type Loot = Post & { stolenAt: number; from: string; debate?: string };
-
-const DAY = 86_400_000;
-const now = Date.now();
-
-// TODO(backend): GET /me/vault. Demo loot so the page has something to show until stealing is wired up.
-// Placeholder pictures from picsum.photos.
-const DEMO: Loot[] = [
-  { id: 'd1', source: 'instagram', handle: 'catsdoingtaxes', time: '', text: 'Me pretending to understand my own budget spreadsheet.', media: 'https://picsum.photos/seed/brk-cat/640/520', likes: '48k', from: 'Electric Kiwi #519', debate: 'Is texting “K” grounds for a breakup?', stolenAt: now - 2 * 3_600_000 },
-  { id: 'd2', source: 'x', handle: 'unhingedfoodie', time: '', text: 'Cereal is a soup. Milk is the broth. I have never been more right about anything.', likes: '12.1k', from: 'Neon Mango #412', debate: 'Is cereal technically a cold soup?', stolenAt: now - 1 * DAY },
-  { id: 'd3', source: 'youtube', handle: 'Tiny Kitchen Disasters', time: '', text: 'Making a three-course dinner in a hotel kettle (it went badly)', media: 'https://picsum.photos/seed/brk-kettle/640/360', from: 'Velvet Comet #77', stolenAt: now - 2 * DAY },
-  { id: 'd4', source: 'spotify', handle: 'Shared on a call', time: '', text: 'Their 2am song. Now it’s yours too.', track: { title: 'Paper Planets', artist: 'Lo-Fi Laundromat' }, media: 'https://picsum.photos/seed/brk-vinyl2/300/300', from: 'Electric Kiwi #519', stolenAt: now - 4 * DAY },
-  { id: 'd5', source: 'instagram', handle: 'ducks.with.jobs', time: '', text: 'Senior duck. Junior attitude.', media: 'https://picsum.photos/seed/brk-duck/640/700', likes: '9.8k', from: 'Quiet Thunder #3', debate: 'Is pineapple on pizza a dealbreaker?', stolenAt: now - 6 * DAY },
-  { id: 'd6', source: 'x', handle: 'officegossip', time: '', text: 'Nobody: … My brain at 3am: remember that thing you said in 2014?', likes: '31k', from: 'Neon Mango #412', stolenAt: now - 9 * DAY },
-];
-
-// TODO(backend): GET /me/rolodex. People you both tapped Keep in Touch with.
-const ROLODEX = ['Neon Mango #412', 'Electric Kiwi #519', 'Velvet Comet #77', 'Quiet Thunder #3'];
-
-// TODO(backend): the member's anonymous viewer ID, for the watermark.
-const VIEWER_ID = 'BRK·207·SOLAR';
+type Loot = VaultItem;
 
 type Sort = 'new' | 'old';
 
@@ -67,15 +50,6 @@ const ago = (t: number) => {
   const d = Math.round(h / 24);
   return d === 1 ? 'yesterday' : `${d}d ago`;
 };
-
-/** Tiled, faint "your ID" watermark over protected media (PRD 5.5, web deterrent). */
-const watermark = (() => {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='90'><text x='0' y='55' transform='rotate(-18 90 45)' font-family='monospace' font-size='11' font-weight='700' fill='white' fill-opacity='0.22'>${VIEWER_ID}</text></svg>`;
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
-})();
-const Watermark: React.FC = () => (
-  <span aria-hidden="true" className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: watermark }} />
-);
 
 /** Hairline panel on a smoky surface, same as Profile's. */
 const Panel: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = '', children }) => (
@@ -143,12 +117,15 @@ export interface VaultPageProps {
 }
 
 export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
-  // Real steals first, then demo loot that hasn't been released.
-  const [items, setItems] = useState<Loot[]>(() => {
-    const real = readVault<Loot>().map((v) => ({ ...v, from: v.from ?? 'A stranger', stolenAt: v.stolenAt ?? Date.now() }));
-    const ids = new Set(real.map((r) => r.id));
-    return [...real, ...DEMO.filter((d) => !ids.has(d.id))];
-  });
+  const [items, setItems] = useState<Loot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    fetchVault()
+      .then(setItems)
+      .catch((e) => setError(messageOf(e)))
+      .finally(() => setLoading(false));
+  }, []);
   const [sort, setSort] = useState<Sort>('new');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -173,11 +150,11 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
 
   const open = items.find((i) => i.id === openId) ?? null;
 
-  // TODO(backend): DELETE /me/vault/:id
   const release = (id: string) => {
-    removeFromVault(id);
-    setItems((all) => all.filter((i) => i.id !== id));
     setOpenId(null);
+    releaseItem(id)
+      .then(() => setItems((all) => all.filter((i) => i.id !== id)))
+      .catch((e) => setError(messageOf(e)));
   };
 
   const enter = (i: number) => ({ animation: `luxVaultIn 800ms ${EASE} ${i * 80}ms both` });
@@ -320,7 +297,10 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* ── The loot ───────────────────────────────────────────── */}
-        {shown.length === 0 ? (
+        {error && <p role="alert" className="text-sm text-lux-garnet-light">{error}</p>}
+        {loading || (error && count === 0) ? (
+          loading && <p className="py-16 text-center font-lux-label text-[12px] text-lux-taupe">Opening the vault…</p>
+        ) : shown.length === 0 ? (
           <Panel className="flex flex-col items-center px-6 py-16 text-center">
             <span className="relative grid h-16 w-16 place-items-center">
               <span className="absolute h-11 w-11 rotate-45 border border-lux-champagne" />
@@ -393,11 +373,18 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
   const titleId = useId();
   const [mode, setMode] = useState<'view' | 'send' | 'release'>('view');
   const [sentTo, setSentTo] = useState<Set<string>>(new Set());
+  const [friends, setFriends] = useState<{ id: string; handle: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const { me } = useSession();
+  useEffect(() => {
+    if (mode === 'send') http.get<{ id: string; handle: string }[]>('/me/rolodex').then(setFriends).catch((e) => setError(messageOf(e)));
+  }, [mode]);
 
   // Fresh state for each meme opened.
   useEffect(() => {
     setMode('view');
     setSentTo(new Set());
+    setError(null);
   }, [item?.id]);
 
   // Keep the last item around while the popup animates closed.
@@ -407,8 +394,13 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
   }, [item]);
   if (!shown) return null;
 
-  // TODO(backend): POST /rolodex/:handle/memes. Passes the safety filter first (PRD 5.3).
-  const send = (who: string) => setSentTo((s) => new Set(s).add(who));
+  const send = (friendId: string) => {
+    setError(null);
+    http
+      .post(`/rolodex/${friendId}/drops`, { kind: 'meme', vaultId: shown.id })
+      .then(() => setSentTo((s) => new Set(s).add(friendId)))
+      .catch((e) => setError(messageOf(e)));
+  };
 
   return (
     <Popup open={!!item} onClose={onClose} labelledBy={titleId} width={640} lux className="p-6 sm:p-9">
@@ -466,14 +458,16 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
             </button>
           </div>
           <p className="mt-1 text-[12px] text-lux-taupe">Your Rolodex only. It arrives anonymously, like everything else here.</p>
+          {error && <p role="alert" className="mt-3 text-[13px] text-lux-garnet-light">{error}</p>}
+          {!error && friends.length === 0 && <p className="mt-4 text-[13px] text-lux-taupe">Nobody in your Rolodex yet. Keep in touch with someone after a call first.</p>}
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            {ROLODEX.map((who) => {
-              const sent = sentTo.has(who);
+            {friends.map(({ id, handle: who }) => {
+              const sent = sentTo.has(id);
               return (
-                <li key={who}>
+                <li key={id}>
                   <button
                     type="button"
-                    onClick={() => send(who)}
+                    onClick={() => send(id)}
                     disabled={sent}
                     className={`flex w-full items-center gap-3 border px-3.5 py-3 text-left text-sm transition-colors duration-300 disabled:cursor-default ${
                       sent ? 'border-lux-champagne bg-lux-oxblood' : 'border-lux-line-soft hover:border-lux-line'
@@ -518,8 +512,8 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
       )}
 
       <p className="mt-6 flex items-center gap-1.5 font-lux-label text-[11px] text-lux-taupe">
-        <Lock size={12} strokeWidth={1.5} /> Watermarked with your ID · {VIEWER_ID}
+        <Lock size={12} strokeWidth={1.5} /> Watermarked with your ID · {me?.viewerId}
       </p>
     </Popup>
   );
-};
+};

@@ -9,6 +9,7 @@
  */
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Check, Download, HeartCrack, Lock, LogOut, Share2, Shuffle } from 'lucide-react';
+import { useSession } from '../../services/session';
 import { Popup } from './Popup';
 import { Accent, Button } from '../onboarding/components/lux';
 
@@ -120,6 +121,7 @@ const drawPng = (lines: { you: string; partner: string; date: string; reason: st
   const wrap = (t: string, ty: number, size: number, font: string, color: string, max = cw - 220) => {
     g.font = font;
     g.fillStyle = color;
+    (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0px';
     const words = t.split(' ');
     let line = '';
     for (const word of words) {
@@ -135,23 +137,24 @@ const drawPng = (lines: { you: string; partner: string; date: string; reason: st
   };
 
   text(`BREKUP.COM  ·  CASE ${lines.caseNo}`, 220, `500 26px ${LABEL}`, onyx, 6);
-  text('BY THE POWER VESTED IN A THREE-MINUTE TIMER', 300, `500 24px ${LABEL}`, '#6E625A', 5);
+  text('BY THE POWER VESTED IN A THREE-MINUTE TIMER', 300, `500 24px ${LABEL}`, '#6E625A', 3);
   text('OFFICIALLY', 420, `400 64px ${SERIF}`, onyx, 2);
   text('Broken Up', 530, `italic 400 120px ${SERIF}`, garnet);
-  text(`${lines.you}   ·   ${lines.partner}`, 680, `italic 400 64px ${SERIF}`, onyx);
-  text(`parted ways on ${lines.date}`, 740, `400 30px ${SERIF}`, '#6E625A');
+  text(lines.you, 645, `italic 400 58px ${SERIF}`, onyx);
+  text(lines.partner, 715, `italic 400 58px ${SERIF}`, onyx);
+  text(`parted ways on ${lines.date}`, 765, `400 30px ${SERIF}`, '#6E625A');
   g.strokeStyle = champagne;
   g.lineWidth = 1.5;
   g.beginPath();
   g.moveTo(w / 2 - 260, 810);
   g.lineTo(w / 2 + 260, 810);
   g.stroke();
-  text('GROUNDS FOR BREAKUP', 870, `500 24px ${LABEL}`, garnet, 6);
-  wrap(lines.reason, 930, 40, `400 40px ${SERIF}`, onyx);
+  text('GROUNDS FOR BREAKUP', 865, `500 24px ${LABEL}`, garnet, 6);
+  wrap(lines.reason, 922, 40, `400 40px ${SERIF}`, onyx);
 
   // Garnet wax seal
   g.save();
-  g.translate(w - 300, h - 310);
+  g.translate(w - 175, h - 185); // on the corner, clear of the text
   g.fillStyle = garnet;
   g.beginPath();
   g.arc(0, 0, 110, 0, Math.PI * 2);
@@ -232,9 +235,11 @@ export const BreakupCertificate: React.FC<BreakupCertificateProps> = ({ open, yo
 
   const shareText = `${you} and ${partner} officially broke up on ${date}. Reason: ${reason.text}`;
 
-  // TODO(backend): include the sharer's invite link (PRD 6.3).
+  // The link carries one of your unused invites, if you have any left (PRD 6.3).
+  const { me } = useSession();
+  const invite = me?.profile.inviteCodes.find((c) => !c.used)?.code;
   const share = async () => {
-    const data = { title: 'Breakup Certificate', text: shareText, url: window.location.origin };
+    const data = { title: 'Breakup Certificate', text: shareText, url: `${window.location.origin}/${invite ? `?invite=${invite}` : ''}` };
     try {
       if (navigator.share) return await navigator.share(data);
       await navigator.clipboard.writeText(`${shareText} ${data.url}`);
@@ -311,10 +316,10 @@ export const BreakupCertificate: React.FC<BreakupCertificateProps> = ({ open, yo
                 <Ornament className="mt-4" />
 
                 {/* The couple */}
-                <div className="mt-5 flex items-center justify-center gap-4 font-lux-display text-[1.6rem] italic leading-none sm:text-[1.9rem]">
-                  <span className="truncate">{you}</span>
+                <div className="mt-5 flex flex-col items-center gap-2.5 text-center font-lux-display text-[1.3rem] italic leading-none sm:text-[1.5rem]">
+                  <span>{you}</span>
                   <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rotate-45 bg-lux-garnet" />
-                  <span className="truncate">{partner}</span>
+                  <span>{partner}</span>
                 </div>
                 <p className="mt-2 text-center font-lux-display text-[13px]" style={{ color: INK_MUTED }}>
                   parted ways on {date}
@@ -356,7 +361,7 @@ export const BreakupCertificate: React.FC<BreakupCertificateProps> = ({ open, yo
                 <div className="mt-6 grid grid-cols-2 gap-6 pr-16 sm:pr-20">
                   {[you, partner].map((n) => (
                     <div key={n}>
-                      <div className="truncate border-b pb-1 font-lux-display text-[1.25rem] italic" style={{ borderColor: INK }}>
+                      <div className="truncate border-b pb-1 font-lux-display text-[0.95rem] italic" style={{ borderColor: INK }}>
                         {n}
                       </div>
                       <div className="mt-1.5 font-lux-label text-[11px]" style={{ color: INK_MUTED }}>
@@ -416,4 +421,4 @@ export const BreakupCertificate: React.FC<BreakupCertificateProps> = ({ open, yo
       </div>
     </Popup>
   );
-};
+};

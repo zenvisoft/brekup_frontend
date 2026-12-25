@@ -23,6 +23,7 @@ export interface TopNavProps {
   displayName?: string;
   /** Optional profile photo; falls back to initials. */
   avatarUrl?: string;
+  onSignOut: () => void;
 }
 
 const LINKS: { page: AppPage; label: string; note: string }[] = [
@@ -46,7 +47,7 @@ const initialsOf = (name?: string) =>
 
 const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
-export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName, avatarUrl }) => {
+export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName, avatarUrl, onSignOut }) => {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -221,8 +222,7 @@ export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName
                 {l}
               </button>
             ))}
-            {/* TODO(backend): sign out */}
-            <button type="button" tabIndex={open ? 0 : -1} className={`ml-auto flex items-center gap-1.5 transition-colors hover:text-lux-ivory ${focus}`}>
+            <button type="button" onClick={onSignOut} tabIndex={open ? 0 : -1} className={`ml-auto flex items-center gap-1.5 transition-colors hover:text-lux-ivory ${focus}`}>
               <LogOut size={14} strokeWidth={1.5} /> Sign out
             </button>
           </div>

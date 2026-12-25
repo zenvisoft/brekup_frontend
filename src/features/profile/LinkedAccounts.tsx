@@ -6,6 +6,7 @@
  * Rendered inside the Profile page's Panel. Luxury theme: hairline tiles, garnet / champagne actions.
  */
 import React, { useState } from 'react';
+import { http, messageOf } from '../../services/api';
 import { Check, Instagram, Link2, Linkedin, Unlink, X as Close } from 'lucide-react';
 import type { PublicProfilePlatform } from '../onboarding/types';
 import { Checkbox, TextInput } from '../onboarding/components/lux';
@@ -131,21 +132,26 @@ const AccountTile: React.FC<{
     </li>
   );
 };
-export const LinkedAccounts: React.FC<{ value: LinkedProfiles; onChange: (next: LinkedProfiles) => void }> = ({ value, onChange }) => (
+export const LinkedAccounts: React.FC<{ value: LinkedProfiles; onChange: (next: LinkedProfiles) => void }> = ({ value, onChange }) => {
+  const [error, setError] = useState<string | null>(null);
+  const save = (call: Promise<LinkedProfiles>) => {
+    setError(null);
+    call.then(onChange).catch((e) => setError(messageOf(e)));
+  };
+  return (
+  <>
+  {error && <p role="alert" className="mb-3 text-[13px] text-lux-garnet-light">{error}</p>}
   <ul className="grid gap-3 sm:grid-cols-3">
     {PLATFORMS.map((p) => (
       <AccountTile
         key={p.id}
         platform={p}
         handle={value[p.id]}
-        // TODO(backend): POST /me/linked-profiles and DELETE /me/linked-profiles/:platform
-        onLink={(handle) => onChange({ ...value, [p.id]: handle })}
-        onDetach={() => {
-          const next = { ...value };
-          delete next[p.id];
-          onChange(next);
-        }}
+        onLink={(handle) => save(http.post('/me/linked-profiles', { platform: p.id, handle, consent: true }))}
+        onDetach={() => save(http.del(`/me/linked-profiles/${p.id}`))}
       />
     ))}
   </ul>
-);
+  </>
+  );
+};

@@ -19,9 +19,9 @@ const METHOD_LABEL = { google: 'Google', apple: 'Apple', phone: 'Phone' } as con
 
 const Row: React.FC<{ label: string; value: React.ReactNode; onEdit?: () => void }> = ({ label, value, onEdit }) => (
   <div className="flex items-start justify-between gap-4 border-b border-lux-line py-4 last:border-0 last:pb-0 first:pt-0">
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <span className="font-lux-label text-[12px] text-lux-taupe">{label}</span>
-      <span className="text-[15px] text-lux-ivory">{value}</span>
+      <span className="break-words text-[15px] text-lux-ivory">{value}</span>
     </div>
     {onEdit && <TextLink onClick={onEdit} className="text-sm">Edit</TextLink>}
   </div>
@@ -58,7 +58,7 @@ export const ReviewSubmitScreen: React.FC<ReviewSubmitScreenProps> = ({
         <Row label="Interests" value={draft.interests.join(', ')} onEdit={() => onEdit('basic-profile')} />
         <Row
           label="Verified with"
-          value={draft.identityMethod ? `${METHOD_LABEL[draft.identityMethod]}${draft.identityMethod === 'phone' ? ` · ${draft.phone}` : ''}` : '—'}
+          value={draft.identityMethod ? `${METHOD_LABEL[draft.identityMethod]}${draft.identityMethod === 'phone' ? ` · ${draft.phone}` : draft.email ? ` · ${draft.email}` : ''}` : '—'}
         />
         <Row label="Live selfie" value={draft.selfieCaptured ? 'Passed' : 'Not done'} />
         <Row

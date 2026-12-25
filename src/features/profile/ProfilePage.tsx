@@ -38,29 +38,29 @@ import {
 import type { MemberProfile } from '../../types';
 import type { AppPage } from '../shell/TopNav';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
-import { readVault, VAULT_CAPACITY } from '../vault/vaultStore';
+import { LANGUAGE_OPTIONS } from '../../constants/onboardingOptions';
+import { http, messageOf } from '../../services/api';
+import { useSession } from '../../services/session';
+import { VAULT_CAPACITY } from '../vault/vaultStore';
 import { FluidGlow } from '../call/FluidGlow';
 import { LinkedAccounts, type LinkedProfiles } from './LinkedAccounts';
 
 
-const LANGUAGE_OPTIONS = ['English', 'Hindi', 'Spanish', 'French', 'German', 'Portuguese', 'Tamil', 'Bengali', 'Japanese'];
-
-// TODO(backend): GET /me/stats, /me/standing and the membership record.
-const MOCK = {
-  memberSince: 'October 2026',
-  invitedBy: 'Neon Walrus #88',
-  vibe: 'Chaotic energy',
-  calls: 37,
-  certificates: 29,
-  debatesAgreed: 41,
-  debatesTotal: 96,
-  rolodex: 6,
-  trust: 92,
-  strikes: 0,
-  inviteDays: 14,
-  // TODO(backend): the member’s verified selfie URL. Placeholder portrait from pravatar.cc.
-  photo: 'https://i.pravatar.cc/600?img=32',
-};
+interface Stats {
+  memberSince: number;
+  invitedBy: string | null;
+  vibe: string;
+  calls: number;
+  certificates: number;
+  debatesAgreed: number;
+  debatesTotal: number;
+  rolodex: number;
+  vault: number;
+  trust: number;
+  strikes: number;
+  inviteDays: number;
+  linkedProfiles: LinkedProfiles;
+}
 
 const initials = (handle: string) =>
   handle
@@ -110,21 +110,26 @@ export interface ProfilePageProps {
   profile: MemberProfile;
   onNavigate: (page: AppPage) => void;
   onLanguagesChange: (languages: string[]) => void;
+  onSignOut: () => void;
 }
 
-export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, onNavigate, onLanguagesChange }) => {
+export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, onNavigate, onLanguagesChange, onSignOut }) => {
   const handle = profile.alias;
   const [copied, setCopied] = useState<string | null>(null);
   const [addingLang, setAddingLang] = useState(false);
-  const [vaultCount] = useState(() => readVault().length);
-  const [photoOk, setPhotoOk] = useState(true);
-  // TODO(backend): GET /me/linked-profiles (seeded from what was linked at onboarding).
-  const [linked, setLinked] = useState<LinkedProfiles>({ instagram: '@solar.tangerine' });
+  const { me } = useSession();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    http.get<Stats>('/me/stats').then(setStats).catch((e) => setError(messageOf(e)));
+  }, []);
+  const vaultCount = stats?.vault ?? 0;
+  const linked = stats?.linkedProfiles ?? {};
   const linkedCount = Object.keys(linked).length;
   const handleNo = handle.match(/#\d+$/)?.[0];
   const handleName = handle.replace(/\s*#\d+$/, '');
   const invitesLeft = profile.inviteCodes.filter((c) => !c.used).length;
-  const agreeRate = Math.round((MOCK.debatesAgreed / MOCK.debatesTotal) * 100);
+  const agreeRate = stats?.debatesTotal ? Math.round((stats.debatesAgreed / stats.debatesTotal) * 100) : null;
 
   useEffect(() => {
     if (!copied) return;
@@ -132,7 +137,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
     return () => window.clearTimeout(id);
   }, [copied]);
 
-  const inviteText = (code: string) => `You’ve been invited to Brekup by ${handle}. Use code ${code} at brekup.com`;
+  const inviteLink = (code: string) => `${window.location.origin}/?invite=${code}`;
+  const inviteText = (code: string) => `You’ve been invited to Brekup by ${handle}. Use code ${code} at ${inviteLink(code)}`;
 
   const copy = async (code: string) => {
     try {
@@ -143,7 +149,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
     }
   };
 
-  // TODO(backend): share the invite link, not just the code (PRD 6.1).
   const share = async (code: string) => {
     try {
       if (navigator.share) await navigator.share({ title: 'You’ve been invited to Brekup', text: inviteText(code) });
@@ -156,7 +161,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
     }
   };
 
-  // TODO(backend): PUT /me/languages
   const toggleLanguage = (lang: string) => {
     const has = profile.languages.includes(lang);
     if (has && profile.languages.length === 1) return; // keep at least one
@@ -165,6 +169,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
 
   const enter = (i: number) => ({ animation: `luxProfIn 800ms cubic-bezier(0.22,1,0.36,1) ${i * 80}ms both` });
   const firstName = displayName?.trim().split(/\s+/)[0];
+  if (!stats) return <p className="py-24 text-center font-lux-label text-[12px] text-lux-taupe">{error ?? 'Fetching your pass…'}</p>;
 
   return (
     <div className="flex flex-col gap-6">
@@ -192,19 +197,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
               {/* Inner hairline */}
               <span aria-hidden="true" className="pointer-events-none absolute inset-2 border border-lux-line" />
 
-              {/* Photo: your verified selfie. Only you see it here; matches see it only after you both verify. */}
+              {/* Your initials. The selfie check does not keep a photo. */}
               <div className="relative m-3 aspect-[4/3] shrink-0 overflow-hidden sm:aspect-auto sm:w-[38%]">
-                {photoOk ? (
-                  <img
-                    src={MOCK.photo}
-                    alt="Your verified selfie"
-                    className="absolute inset-0 h-full w-full object-cover"
-                    style={{ filter: 'saturate(0.65) contrast(1.05)' }}
-                    onError={() => setPhotoOk(false)}
-                  />
-                ) : (
-                  <div className="absolute inset-0 grid place-items-center bg-lux-oxblood font-lux-display text-6xl italic text-lux-champagne">{initials(handle)}</div>
-                )}
+                <div className="absolute inset-0 grid place-items-center bg-lux-oxblood font-lux-display text-6xl italic text-lux-champagne">{initials(handle)}</div>
                 <div className="pointer-events-none absolute inset-1.5 border border-lux-line" />
                 <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 border border-lux-champagne bg-[color-mix(in_srgb,var(--lux-onyx)_70%,transparent)] px-2 py-1 font-lux-label text-[11px] text-lux-champagne backdrop-blur-sm">
                   <BadgeCheck size={12} strokeWidth={1.5} /> Verified
@@ -222,14 +217,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
                   <div className="font-lux-display text-[2.1rem] italic leading-[0.95] text-lux-ivory">{handleName}</div>
                   {handleNo && <div className="mt-2 font-lux-label text-[14px] tracking-[0.3em] text-lux-champagne">{handleNo}</div>}
                   <span className="mt-4 inline-flex items-center gap-1.5 bg-lux-garnet px-2.5 py-1 font-lux-label text-[11px] text-lux-ivory">
-                    <Zap size={11} strokeWidth={1.5} /> {MOCK.vibe}
+                    <Zap size={11} strokeWidth={1.5} /> {stats.vibe}
                   </span>
                 </div>
 
                 <dl className="text-sm">
                   {[
-                    ['Since', MOCK.memberSince],
-                    ['Vouched by', MOCK.invitedBy],
+                    ['Since', new Date(stats.memberSince).toLocaleDateString('en', { month: 'long', year: 'numeric' })],
+                    ['Vouched by', stats.invitedBy ?? 'Brekup'],
                   ].map(([k, v]) => (
                     <div key={k} className="flex items-baseline justify-between gap-4 border-t border-lux-line-soft py-2.5">
                       <dt className="shrink-0 font-lux-label text-[11px] text-lux-taupe">{k}</dt>
@@ -239,7 +234,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
                   <div className="flex items-baseline justify-between gap-4 border-t border-lux-line-soft pt-2.5">
                     <dt className="font-lux-label text-[11px] text-lux-taupe">Checks</dt>
                     <dd className="flex items-center gap-1.5 font-lux-label text-[11px] text-lux-ivory">
-                      <ShieldCheck size={13} strokeWidth={1.5} className="text-lux-champagne" /> 18+ · Selfie · Phone
+                      <ShieldCheck size={13} strokeWidth={1.5} className="text-lux-champagne" /> 18+ · Selfie · {me?.method === 'google' ? 'Google' : 'Phone'}
                     </dd>
                   </div>
                 </dl>
@@ -260,7 +255,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
               </Accent>
             </h1>
             <p className="mt-6 max-w-md text-[15px] leading-relaxed text-lux-taupe">
-              {MOCK.certificates} breakups, zero regrets. Matches only ever see <span className="text-lux-ivory">{handle}</span>, your vibe and your language.
+              {stats.certificates} breakups, zero regrets. Matches only ever see <span className="text-lux-ivory">{handle}</span>, your vibe and your language.
               Never your name, your socials or your face before it’s verified.
             </p>
             {/* Two equal halves on one line */}
@@ -280,13 +275,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
           <div style={enter(2)} className="md:col-span-2">
             <Panel title="Breakup record" icon={Ticket} className="h-full">
               <div className="grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:divide-x sm:divide-lux-line-soft">
-                <Stat value={MOCK.calls} label="Calls" quip="3 minutes each, tops" />
-                <Stat value={MOCK.certificates} label="Certificates" quip="All amicable" />
-                <Stat value={`${agreeRate}%`} label="Debates agreed" quip={agreeRate < 50 ? 'Contrarian, noted' : 'Suspiciously agreeable'} />
+                <Stat value={stats.calls} label="Calls" quip="3 minutes each, tops" />
+                <Stat value={stats.certificates} label="Certificates" quip="All amicable" />
+                <Stat value={agreeRate === null ? '–' : `${agreeRate}%`} label="Debates agreed" quip={agreeRate === null ? 'No arguments yet' : agreeRate < 50 ? 'Contrarian, noted' : 'Suspiciously agreeable'} />
                 <Stat value={vaultCount} label="Memes stolen" quip={vaultCount ? 'Light-fingered' : 'Innocent. For now.'} />
               </div>
               <p className="mt-6 border-t border-lux-line-soft pt-4 text-[13px] text-lux-taupe">
-                <span className="text-lux-ivory">{MOCK.rolodex} people</span> made it into your Rolodex. The rest got a certificate.
+                <span className="text-lux-ivory">{stats.rolodex === 1 ? '1 person' : `${stats.rolodex} people`}</span> made it into your Rolodex. The rest got a certificate.
               </p>
             </Panel>
           </div>
@@ -305,18 +300,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
                       fill="none"
                       stroke="var(--lux-champagne)"
                       strokeWidth="2"
-                      strokeDasharray={`${(MOCK.trust / 100) * 276.5} 276.5`}
+                      strokeDasharray={`${(stats.trust / 100) * 276.5} 276.5`}
                     />
                   </svg>
                   <div className="absolute inset-0 grid place-items-center text-center">
                     <div>
-                      <div className="font-lux-display text-[1.9rem] italic leading-none text-lux-ivory">{MOCK.trust}</div>
+                      <div className="font-lux-display text-[1.9rem] italic leading-none text-lux-ivory">{stats.trust}</div>
                       <div className="mt-1 font-lux-label text-[11px] text-lux-taupe">Trust</div>
                     </div>
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <div className="font-lux-display text-[1.3rem] italic text-lux-champagne">Good standing</div>
+                  <div className="font-lux-display text-[1.3rem] italic text-lux-champagne">{stats.trust >= 50 ? 'Good standing' : 'On thin ice'}</div>
                   <p className="mt-1 text-[13px] leading-snug text-lux-taupe">Be kind, don’t record, and vouch for good people. It keeps your score up.</p>
                 </div>
               </div>
@@ -324,14 +319,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
               <div className="mt-6 border-t border-lux-line-soft pt-4">
                 <div className="flex items-center justify-between">
                   <span className="font-lux-label text-[12px] text-lux-ivory">Capture strikes</span>
-                  <span className="font-lux-label text-[12px] text-lux-taupe">{MOCK.strikes} of 3</span>
+                  <span className="font-lux-label text-[12px] text-lux-taupe">{stats.strikes} of 3</span>
                 </div>
                 <div className="mt-3 flex gap-3">
                   {[0, 1, 2].map((i) => (
-                    <span key={i} className={`h-3 w-3 rotate-45 border ${i < MOCK.strikes ? 'border-lux-garnet-light bg-lux-garnet' : 'border-lux-line'}`} />
+                    <span key={i} className={`h-3 w-3 rotate-45 border ${i < stats.strikes ? 'border-lux-garnet-light bg-lux-garnet' : 'border-lux-line'}`} />
                   ))}
                 </div>
-                <p className="mt-3 text-[12px] italic text-lux-taupe">Clean record. Screenshots are not a personality.</p>
+                <p className="mt-3 text-[12px] italic text-lux-taupe">{stats.strikes ? 'Three strikes and it’s over.' : 'Clean record. Screenshots are not a personality.'}</p>
               </div>
             </Panel>
           </div>
@@ -342,7 +337,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
           <div style={enter(4)} className="md:col-span-2">
             <Panel title="Invites" icon={Ticket} className="h-full" action={<Count value={invitesLeft} suffix="left" />}>
               <p className="-mt-1 mb-5 text-[13px] leading-relaxed text-lux-taupe">
-                Each code works once and expires after {MOCK.inviteDays} days. If someone you invite gets banned, your trust score takes the hit. Choose wisely.
+                Each code works once and expires after {stats.inviteDays} days. If someone you invite gets banned, your trust score takes the hit. Choose wisely.
               </p>
               <ul className="border-t border-lux-line-soft">
                 {profile.inviteCodes.map((c) => (
@@ -452,7 +447,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
               Only our reviewers see these, to check you’re a real human. Matches never do. Linking more can speed up a review; detaching never costs you your
               membership.
             </p>
-            <LinkedAccounts value={linked} onChange={setLinked} />
+            <LinkedAccounts value={linked} onChange={(linkedProfiles) => setStats({ ...stats, linkedProfiles })} />
           </Panel>
         </div>
 
@@ -526,7 +521,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
               {l}
             </button>
           ))}
-          <button type="button" className="ml-auto flex items-center gap-1.5 transition-colors hover:text-lux-ivory">
+          {me?.email && <span className="ml-auto normal-case tracking-normal">Signed in as <span className="text-lux-ivory">{me.email}</span> · only you see this</span>}
+          <button type="button" onClick={onSignOut} className={`${me?.email ? '' : 'ml-auto '}flex items-center gap-1.5 transition-colors hover:text-lux-ivory`}>
             <LogOut size={14} strokeWidth={1.5} /> Sign out
           </button>
         </div>

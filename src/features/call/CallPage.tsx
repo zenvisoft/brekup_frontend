@@ -15,7 +15,12 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { zoneFor, luxLightColor } from '../vibe/VibeKnob';
 import { Accent, Eyebrow } from '../onboarding/components/lux';
-import { CardStack, PEOPLE, Person } from './CardStack';
+import { http } from '../../services/api';
+import { CallEnded, CallSession, createSession, listen, socket } from '../../services/realtime';
+import { useSession } from '../../services/session';
+import type { DebatePrompt } from '../../types';
+import { CardStack } from './CardStack';
+import { createPreviewSession } from './previewSession';
 import { FluidGlow } from './FluidGlow';
 import { LiveCall } from './LiveCall';
 
@@ -30,6 +35,8 @@ const QUERY: Record<string, [string, string, string]> = {
   lime: ['Who’s up for ', 'easy laughs', ' and zero agenda?'],
   cherry: ['Who’s bringing the ', 'hot takes', ' tonight?'],
 };
+
+const IS_DEV = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
 
 type Phase = 'searching' | 'matched' | 'live';
 
@@ -47,35 +54,99 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState<Phase>('searching');
   const [round, setRound] = useState(0); // bumps on "next person" to restart the search
-  const [match, setMatch] = useState<Person | null>(null);
+  const [session, setSession] = useState<CallSession | null>(null);
+  const { refresh, online } = useSession();
+  // Why we can't search (e.g. out of matches), and whether it has been a while.
+  const [problem, setProblem] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+  const leaving = useRef(false); // reporting: the call ending must not start a new search
   // True while the call blurs into view over the search screen.
   const [revealing, setRevealing] = useState(false);
 
   const remoteRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLElement>(null);
 
-  const front = PEOPLE[((step % PEOPLE.length) + PEOPLE.length) % PEOPLE.length];
+  const match = session && { name: session.partner.handle, tag: `${session.partner.vibe} · ${session.partner.language}` };
   const searching = phase === 'searching';
 
   // Shuffle in a fixed order while searching.
   useEffect(() => {
-    if (!searching) return;
+    if (!searching || problem) return;
     const id = window.setInterval(() => setStep((s) => s + 1), SHUFFLE_MS);
     return () => window.clearInterval(id);
-  }, [searching]);
+  }, [searching, problem]);
 
-  // TODO(backend): join the matching queue with { vibe }; put the real match at the front of the
-  // deck. For now a "match" lands after a few shuffles, just after a card has settled at the front.
+  // Join the queue with the chosen vibe. The backend answers with 'match:found' (vibe and language only).
   useEffect(() => {
-    const shuffles = 4 + Math.floor(Math.random() * 3);
-    const id = window.setTimeout(() => setPhase((p) => (p === 'searching' ? 'matched' : p)), shuffles * SHUFFLE_MS + 1100);
-    return () => window.clearTimeout(id);
+    let found = false;
+    const join = () => {
+      if (found) return;
+      socket.emit('queue:join', { vibe }, (res: { ok: boolean; error?: string }) => {
+        if (res.ok) return setProblem(null);
+        setProblem(res.error === 'no-matches-left' ? 'That was your last match for today. The deck refills at midnight.' : 'We couldn’t start the search. Go back and try again.');
+      });
+    };
+    const off = [
+      listen('connect', join), // also after a dropped connection
+      listen('match:found', (m) => {
+        found = true;
+        setSession(createSession(m));
+        setPhase('matched');
+      }),
+    ];
+    setSlow(false);
+    const late = window.setTimeout(() => setSlow(true), 15_000);
+    if (socket.connected) join();
+    return () => {
+      off.forEach((f) => f());
+      window.clearTimeout(late);
+      if (!found) socket.emit('queue:leave');
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
+
+  // For as long as this call is ours: reconnect to it, notice if it falls through, and hang up on the way out.
+  useEffect(() => {
+    if (!session) return;
+    const off = [
+      listen('connect', () => session.send('call:resume')),
+      session.on('call:ended', (e: CallEnded) => {
+        if (!e.decide && !leaving.current) nextPerson();
+      }),
+    ];
+    return () => {
+      off.forEach((f) => f());
+      session.send('call:end', { skip: true }); // ignored if the call is already over
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
+  // Matches left, stats and Rolodex changed while we were here.
+  useEffect(() => () => void refresh().catch(() => {}), [refresh]);
+
+  /** Development only: see the call screens without a second member. */
+  const preview = async () => {
+    const debates = await http.get<DebatePrompt[]>('/debates').catch(() => []);
+    if (!debates.length) return setProblem('The backend isn’t answering, so there is nothing to preview.');
+    socket.emit('queue:leave');
+    setSession(createPreviewSession(debates));
+    setPhase('matched');
+  };
+
+  const report = async (r: { reason: string; context: string }) => {
+    leaving.current = true;
+    try {
+      await http.post('/reports', { callId: session!.callId, ...r });
+    } catch (e) {
+      leaving.current = false;
+      throw e;
+    }
+    onLeave();
+  };
 
   // Hold the match for a moment, then open the call out of their card.
   useEffect(() => {
     if (phase !== 'matched') return;
-    setMatch(front);
     const id = window.setTimeout(() => {
       if (!prefersReducedMotion()) setRevealing(true);
       setPhase('live');
@@ -102,13 +173,13 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
 
   const nextPerson = () => {
     setRevealing(false);
-    setMatch(null);
+    setSession(null);
     setStep((s) => s + 1);
     setPhase('searching');
     setRound((r) => r + 1);
   };
 
-  const live = phase === 'live' && match !== null;
+  const live = phase === 'live' && session !== null;
 
   return (
     <>
@@ -145,14 +216,13 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
             <ArrowLeft size={16} strokeWidth={1.5} /> Leave
           </button>
 
-          {/* TODO: temporary shortcut while designing; remove once matching is real. */}
-          {searching && (
+          {IS_DEV && searching && (
             <button
               type="button"
-              onClick={() => setPhase('matched')}
-              className="absolute right-5 top-5 z-10 flex h-11 animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_200ms_both] items-center gap-2 font-lux-label text-[12px] text-lux-taupe transition-colors duration-300 hover:text-lux-ivory focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-lux-champagne sm:right-8 sm:top-7"
+              onClick={preview}
+              className="absolute right-5 top-5 z-10 flex h-11 items-center gap-2 font-lux-label text-[12px] text-lux-taupe transition-colors duration-300 hover:text-lux-ivory focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-lux-champagne sm:right-8 sm:top-7"
             >
-              Skip to call <ArrowRight size={16} strokeWidth={1.5} />
+              Dev · preview call <ArrowRight size={16} strokeWidth={1.5} />
             </button>
           )}
 
@@ -161,7 +231,7 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
             className="relative flex w-full flex-col items-center"
           >
             <div className="w-full animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_80ms_both]">
-              <CardStack step={step} matched={!searching} color={color} />
+              <CardStack step={step} match={match} color={color} />
             </div>
 
             <div aria-live="polite" className="flex max-w-xl flex-col items-center">
@@ -171,7 +241,7 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
                 style={{ animation: 'brkTextSwap 600ms cubic-bezier(0.22,1,0.36,1) both' }}
               >
                 <Eyebrow centered>
-                  <span className="brk-dots">{searching ? `${zone.label} · searching the lounge` : 'Connecting you now'}</span>
+                  <span className="brk-dots">{problem ? 'Not tonight' : searching ? `${zone.label} · searching the lounge` : 'Connecting you now'}</span>
                 </Eyebrow>
               </div>
               <h1
@@ -192,22 +262,27 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
                   })()
                 ) : (
                   <>
-                    <Accent>{front.name}</Accent> is on your frequency
+                    <Accent>{match?.name}</Accent> is on your frequency
                   </>
                 )}
               </h1>
+              {searching && (problem || slow || online === 1) && (
+                <p className="mt-5 max-w-sm text-center text-[14px] leading-relaxed text-lux-taupe">
+                  {problem ?? (online === 1 ? 'You’re the only one in the lounge right now. Your call starts as soon as another member joins and taps Start matching.' : 'Quiet in here right now. We’ll keep looking for as long as you stay.')}
+                </p>
+              )}
             </div>
           </div>
         </main>
       )}
 
       {/* Live call. While blurring in it sits fixed on top of the search screen. */}
-      {live && match && (
+      {live && session && (
         <main
           ref={liveRef}
           className={`${revealing ? 'fixed inset-0 z-40 overflow-hidden' : 'min-h-dvh'} bg-lux-onyx font-lux-body text-lux-ivory`}
         >
-          <LiveCall person={match} remoteRef={remoteRef} entering={revealing} onSkip={nextPerson} onEnd={onLeave} />
+          <LiveCall key={session.callId} session={session} remoteRef={remoteRef} entering={revealing} onSkip={nextPerson} onEnd={onLeave} onReport={report} />
         </main>
       )}
     </>

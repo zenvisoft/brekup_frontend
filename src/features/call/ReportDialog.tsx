@@ -8,6 +8,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Flag, ScanFace, ShieldCheck, VolumeX, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { messageOf } from '../../services/api';
 import { Popup } from './Popup';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 
@@ -28,7 +29,7 @@ export interface ReportDialogProps {
   /** Back to the call without reporting. */
   onCancel: () => void;
   /** Report sent: leave the call. */
-  onSubmit: (report: { reason: string; context: string }) => void;
+  onSubmit: (report: { reason: string; context: string }) => Promise<void>;
   /** Move on to the next person without reporting. */
   onSkip: () => void;
 }
@@ -69,6 +70,8 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
 }) => {
   const [reason, setReason] = useState<string | null>(null);
   const [context, setContext] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const titleId = useId();
   const descId = useId();
 
@@ -77,6 +80,7 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
     if (!open) return;
     setReason(null);
     setContext('');
+    setError(null);
   }, [open]);
 
   return (
@@ -114,7 +118,12 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
         className="mt-7"
         onSubmit={(e) => {
           e.preventDefault();
-          if (reason) onSubmit({ reason, context: context.trim() });
+          if (!reason || sending) return;
+          setSending(true);
+          setError(null);
+          onSubmit({ reason, context: context.trim() })
+            .catch((err) => setError(messageOf(err)))
+            .finally(() => setSending(false));
         }}
       >
         <fieldset>
@@ -155,7 +164,8 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
         </label>
 
         <div className="mt-7">
-          <Button type="submit" disabled={!reason} icon={<Flag size={17} strokeWidth={1.5} />} arrow={false}>
+          {error && <p role="alert" className="mb-3 text-[13px] text-lux-garnet-light">{error}</p>}
+          <Button type="submit" loading={sending} disabled={!reason} icon={<Flag size={17} strokeWidth={1.5} />} arrow={false}>
             Submit report &amp; leave call
           </Button>
         </div>
@@ -184,4 +194,4 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
       </p>
     </Popup>
   );
-};
+};

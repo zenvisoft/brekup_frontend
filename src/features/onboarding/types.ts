@@ -87,6 +87,8 @@ export interface OnboardingDraft {
   termsAccepted: boolean;
   identityMethod?: IdentityMethod;
   phone: string;
+  /** From Google. Shown only to the applicant. */
+  email?: string;
   displayName: string;
   languages: string[];
   interests: string[];

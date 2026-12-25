@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { DEBATE_PROMPTS } from '../../constants/mockData';
+import type { CallSession } from '../../services/realtime';
 import type { Debate } from './BreakupCertificate';
 
 /** Card faces alternate. */
@@ -28,48 +28,70 @@ const VOTE_FILL: Record<Vote, { bg: string; fg: string }> = {
 
 export const IcebreakerDeck: React.FC<{
   partnerName: string;
+  /** Both of you see the same cards in the same order; a swipe moves both decks. */
+  session: CallSession;
   /** Called once both of you have voted on a debate. */
   onDebate?: (debate: Debate) => void;
-}> = ({ partnerName, onDebate }) => {
+}> = ({ partnerName, session, onDebate }) => {
+  const prompts = session.debates;
   const [idx, setIdx] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<Dir | 0>(0);
   const start = useRef<{ x: number; y: number; t: number } | null>(null);
   const timer = useRef<number>();
-  // Votes per card (keyed by deck position, so each card in the stack keeps its own).
-  const [votes, setVotes] = useState<Record<number, { mine?: Vote; theirs?: Vote }>>({});
-  const partnerTimers = useRef<number[]>([]);
+  // Votes per debate id. Theirs stays hidden until you have both voted.
+  const [votes, setVotes] = useState<Record<string, { mine?: Vote; theirs?: Vote }>>({});
+  const target = useRef(0); // the card both decks are heading to
+  const onDebateRef = useRef(onDebate);
+  onDebateRef.current = onDebate;
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   useEffect(
-    () => () => {
-      window.clearTimeout(timer.current);
-      partnerTimers.current.forEach(window.clearTimeout);
-    },
-    [],
+    () =>
+      session.on('call:vote', ({ debateId, mine, theirs }) => {
+        setVotes((all) => ({ ...all, [debateId]: { mine, theirs } }));
+        const debate = prompts.find((p) => p.id === debateId);
+        if (debate) onDebateRef.current?.({ question: debate.question, mine, theirs });
+      }),
+    [session, prompts],
   );
 
-  const vote = (n: number, v: Vote) => {
-    if (votes[n]?.mine) return;
-    setVotes((all) => ({ ...all, [n]: { ...all[n], mine: v } }));
-    // TODO(backend): the partner's vote arrives over the call's data channel.
-    const theirs: Vote = Math.random() < 0.5 ? 'yes' : 'no';
-    partnerTimers.current.push(
-      window.setTimeout(() => {
-        setVotes((all) => ({ ...all, [n]: { ...all[n], theirs } }));
-        onDebate?.({ question: DEBATE_PROMPTS[n % DEBATE_PROMPTS.length].question, mine: v, theirs });
-      }, 900 + Math.random() * 900),
-    );
+  const vote = (debateId: string, v: Vote) => {
+    if (votes[debateId]?.mine) return;
+    setVotes((all) => ({ ...all, [debateId]: { mine: v } }));
+    session.send('call:vote', { debateId, vote: v });
   };
 
-  const swipe = (dir: Dir) => {
-    if (fly) return;
+  const toss = (dir: Dir) => {
     setFly(dir);
+    window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      setIdx((i) => i + 1);
+      setIdx(target.current);
       setFly(0);
       setDrag({ x: 0, y: 0, active: false });
     }, FLY_MS);
   };
+
+  const swipe = (dir: Dir) => {
+    if (fly) return;
+    target.current = idx + 1;
+    session.send('call:advance', { game: 'deck', to: target.current });
+    toss(dir);
+  };
+
+  // They swiped: follow along.
+  useEffect(
+    () =>
+      session.on('call:advance', ({ game, to }) => {
+        if (game !== 'deck' || to <= target.current) return;
+        target.current = to;
+        start.current = null;
+        toss(1);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session],
+  );
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (fly) return;
@@ -106,9 +128,9 @@ export const IcebreakerDeck: React.FC<{
       <div className="relative mx-auto mb-8 aspect-[5/7.4] w-[min(82%,280px,calc((90dvh-19.5rem)/1.5))]">
         {Array.from({ length: VISIBLE }, (_, p) => VISIBLE - 1 - p).map((p) => {
           const n = idx + p;
-          const prompt = DEBATE_PROMPTS[n % DEBATE_PROMPTS.length];
+          const prompt = prompts[n % prompts.length];
           const isTop = p === 0;
-          const cardVotes = votes[n] ?? {};
+          const cardVotes = votes[prompt.id] ?? {};
           const depth = isTop ? 0 : p - progress; // back cards slide forward while you drag
           const rotate = isTop ? (fly ? fly * 18 : drag.x * 0.05) : 0;
           const transform = isTop
@@ -167,7 +189,7 @@ export const IcebreakerDeck: React.FC<{
                         aria-pressed={mine}
                         aria-label={`Vote ${v}`}
                         onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => vote(n, v)}
+                        onClick={() => vote(prompt.id, v)}
                         className="relative h-11 border font-lux-label text-[13px] transition-[background-color,border-color,color,opacity] duration-300 enabled:hover:border-lux-champagne"
                         style={{
                           background: mine ? VOTE_FILL[v].bg : 'transparent',
@@ -190,7 +212,7 @@ export const IcebreakerDeck: React.FC<{
                             className="absolute -top-2.5 right-1.5 bg-lux-ivory px-1 font-lux-label text-[11px] leading-[14px] text-lux-onyx"
                             style={{ animation: 'luxTagIn 380ms cubic-bezier(0.22,1,0.36,1) both' }}
                           >
-                            {partnerName}
+                            Them
                           </span>
                         )}
                       </button>
@@ -233,4 +255,4 @@ export const IcebreakerDeck: React.FC<{
       </div>
     </div>
   );
-};
+};

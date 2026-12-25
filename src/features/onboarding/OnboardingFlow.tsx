@@ -18,6 +18,8 @@ import type {
   PublicProfilePlatform,
 } from './types';
 import * as api from '../../services/onboarding/onboardingService';
+import { ApiError, messageOf } from '../../services/api';
+import { askGoogle, prepareGoogle } from '../../services/google';
 import { COMMUNITY_RULES, COMMUNITY_RULES_VERSION, INTEREST_OPTIONS, LANGUAGE_OPTIONS } from '../../constants/onboardingOptions';
 import { OnboardingShell } from './components/lux';
 import { HeroPanel } from './components/HeroPanel';
@@ -41,10 +43,12 @@ import { VibeDialTutorialScreen } from './screens/VibeDialTutorialScreen';
 export type ExternalLink = 'terms' | 'privacy' | 'guidelines' | 'support';
 
 export interface OnboardingFlowProps {
+  /** Someone already signed in: open on their current screen instead of the splash. */
+  resume?: { status: ApplicationStatus | 'blocked'; displayName: string };
   /** Welcome (S11) finished → Home. */
-  onComplete: (profile: { displayName: string; languages: string[] }) => void;
-  /** Existing member signs in. */
-  onSignIn: () => void;
+  onComplete: () => void | Promise<void>;
+  /** Existing member proved who they are: load their account. */
+  onSignIn: () => void | Promise<void>;
   onOpenLink: (link: ExternalLink) => void;
 }
 
@@ -72,7 +76,7 @@ const EMPTY_DRAFT: OnboardingDraft = {
 
 const LIVENESS_CHALLENGES = ['Look straight at the camera', 'Turn your head left', 'Now turn right', 'Blink twice'];
 
-export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSignIn, onOpenLink }) => {
+export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComplete, onSignIn, onOpenLink }) => {
   /* ── Navigation ─────────────────────────────────────────────── */
   const [step, setStep] = useState<OnboardingStep>('splash');
   const [history, setHistory] = useState<OnboardingStep[]>([]);
@@ -92,7 +96,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
   }, []);
 
   /* ── Draft ──────────────────────────────────────────────────── */
-  const [draft, setDraft] = useState<OnboardingDraft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<OnboardingDraft>({ ...EMPTY_DRAFT, displayName: resume?.displayName ?? '' });
   const patch = (p: Partial<OnboardingDraft>) => setDraft((d) => ({ ...d, ...p }));
 
   /* ── Step 1 · Get started (FigJam S2 invite + S3 age gate + S4 identity) ── */
@@ -123,8 +127,16 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
     if (inviteAccepted) return true;
     setInviteValidating(true);
     setInviteError(null);
-    const res = await api.validateInviteCode(code.trim());
-    setInviteValidating(false);
+    setGsError(null);
+    let res;
+    try {
+      res = await api.validateInviteCode(code.trim());
+    } catch (e) {
+      setGsError(messageOf(e));
+      return false;
+    } finally {
+      setInviteValidating(false);
+    }
     if (res.ok === true) {
       patch({ inviteCode: res.code, applicantType: 'invited', invitedBy: res.invitedBy });
       setInviteAccepted({ invitedBy: res.invitedBy });
@@ -135,6 +147,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
   };
 
   const startApplication = () => {
+    setSigningIn(false);
     go('get-started');
     // Came via invite link → validate the pre-filled code straight away.
     if (inviteFromLink && !inviteAccepted) validateInvite();
@@ -145,6 +158,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
   const [resendIn, setResendIn] = useState(0);
   const [blockReason, setBlockReason] = useState<BlockReason>('banned-device');
   const [existingFromSplash, setExistingFromSplash] = useState(false);
+  // Came from "Already a member? Sign in": skip the "you've got an account" screen after the code.
+  const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -156,6 +171,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
     // Going Back to step 1 later should show the form, not the code entry.
     setGsPhase('details');
     if (result === 'new') go('basic-profile');
+    else if (result === 'existing-member' && signingIn) onSignIn();
     else if (result === 'existing-member') {
       setExistingFromSplash(false);
       go('existing-account');
@@ -167,10 +183,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
 
   /** S3 age gate. Sends the user to the hard block when under 18. */
   const passAgeGate = async (dob: DateOfBirth): Promise<boolean> => {
-    const { allowed } = await api.submitAgeGate(dob, {
-      ageDeclared: draft.ageDeclared,
-      termsAccepted: draft.termsAccepted,
-    });
+    const { allowed } = await api.submitAgeGate(dob);
     if (!allowed) go('blocked-underage', { resetHistory: true });
     return allowed;
   };
@@ -193,6 +206,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
    *   Google / Apple: invite → sign in (identity result + birthday if shared) → silent age gate if shared → continue.
    * Existing members and banned devices skip the age gate. Stops at the first check that fails.
    */
+  const consents = { ageDeclared: draft.ageDeclared, termsAccepted: draft.termsAccepted };
   const continueWith = async (method: 'phone' | 'google' | 'apple') => {
     setGsLoading(method === 'phone' ? 'send-otp' : method);
     setGsError(null);
@@ -207,32 +221,51 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
         return;
       }
 
-      // TODO(backend): launch Google / Apple SDK, pass the returned token below.
-      const res = await api.verifyIdentity(method, { providerToken: 'mock-token' });
+      const code = method === 'google' ? await askGoogle() : undefined;
+      if (code === null) return; // they closed Google's window
+      const res = await api.verifyIdentity(method, { code }, consents);
       patch({ identityMethod: method });
       if (res.ok === false) return;
+      // Fill in what Google told us, without overwriting a name they already typed.
+      const { google } = res;
+      if (google) setDraft((d) => ({ ...d, displayName: d.displayName || google.name, email: google.email ?? undefined }));
       // Existing members and banned devices don't need an age check.
       if (res.result !== 'new') return handleIdentityResult(res.result);
       await ageCheckThenContinue(res.dob);
-    } catch {
-      setGsError('Something went wrong. Check your connection and try again.');
+    } catch (e) {
+      setGsError(messageOf(e));
     } finally {
       setGsLoading(null);
     }
   };
 
+  useEffect(() => {
+    if (step === 'get-started') prepareGoogle().catch(() => {}); // any problem is shown when they click
+  }, [step]);
+
   const resendOtp = async () => {
     setGsError(null);
-    const { resendAfterSeconds } = await api.sendPhoneOtp(draft.phone);
-    setOtp(['', '', '', '', '', '']);
-    setResendIn(resendAfterSeconds);
+    try {
+      const { resendAfterSeconds } = await api.sendPhoneOtp(draft.phone);
+      setOtp(['', '', '', '', '', '']);
+      setResendIn(resendAfterSeconds);
+    } catch (e) {
+      setGsError(messageOf(e));
+    }
   };
 
   const verifyOtp = async () => {
     setGsLoading('verify-otp');
     setGsError(null);
-    const res = await api.verifyIdentity('phone', { phone: draft.phone, otp: otp.join('') });
-    setGsLoading(null);
+    let res;
+    try {
+      res = await api.verifyIdentity('phone', { phone: draft.phone, otp: otp.join('') }, consents);
+    } catch (e) {
+      setGsError(messageOf(e));
+      return;
+    } finally {
+      setGsLoading(null);
+    }
     if (res.ok === false) {
       setGsError("That code isn't right. Check the SMS and try again.");
       return;
@@ -252,7 +285,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const startLiveness = async () => {
-    // TODO(backend): replace this simulated challenge sequence with the liveness SDK.
+    // TODO: replace this simulated challenge sequence with the liveness SDK. No photo is taken or sent yet.
     setLivenessPhase('capturing');
     setChallengeIdx(0);
     LIVENESS_CHALLENGES.forEach((_, i) => {
@@ -260,7 +293,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
     });
     await new Promise((r) => setTimeout(r, LIVENESS_CHALLENGES.length * 900));
     setLivenessPhase('checking');
-    const result = await api.submitLivenessCheck(null);
+    const result = await api.submitLivenessCheck().catch(() => 'retry' as const);
     if (result === 'pass') {
       setLivenessPhase('passed');
       patch({ selfieCaptured: true });
@@ -316,20 +349,31 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
     setSubmitError(null);
     try {
       routeStatus(await api.submitApplication(draft));
-    } catch {
-      setSubmitError("Couldn't submit. Check your connection and try again.");
+    } catch (e) {
+      setSubmitError(messageOf(e));
+      // The code was used by someone else in the meantime: step 1 has to ask again.
+      if (e instanceof ApiError && e.body.inviteError) setInviteAccepted(null);
     } finally {
       setSubmitting(false);
     }
   };
 
+  // Signed in already (reload, or signing back in): go straight to where they left off.
+  useEffect(() => {
+    if (!resume) return;
+    if (resume.status === 'blocked') go('blocked', { resetHistory: true });
+    else routeStatus(resume.status);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // While in a review queue, the user taps "Check my status" to fetch the scoring engine decision.
-  // TODO(backend): optionally also poll or listen for a push update and call routeStatus(s) automatically.
   const [checkingStatus, setCheckingStatus] = useState(false);
   const checkStatus = async () => {
     setCheckingStatus(true);
     try {
       routeStatus(await api.getApplicationStatus());
+    } catch {
+      /* still under review as far as we know; they can tap again */
     } finally {
       setCheckingStatus(false);
     }
@@ -339,6 +383,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
   const [idFront, setIdFront] = useState<File | null>(null);
   const [idBack, setIdBack] = useState<File | null>(null);
   const [idSubmitting, setIdSubmitting] = useState(false);
+  const [idError, setIdError] = useState<string | null>(null);
 
   /* ── S9 Waitlist ────────────────────────────────────────────── */
   const [wlCode, setWlCode] = useState('');
@@ -349,12 +394,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
   const applyWaitlistCode = async () => {
     setWlValidating(true);
     setWlError(null);
-    const res = await api.applyInviteCodeToWaitlist(wlCode);
+    const res = await api.applyInviteCodeToWaitlist(wlCode).catch(() => ({ ok: false as const, error: 'invalid' as const, status: undefined }));
     setWlValidating(false);
     if (res.ok === false) return setWlError(res.error);
     patch({ applicantType: 'invited', inviteCode: res.code, invitedBy: res.invitedBy });
-    // TODO(backend): use the stats the waitlist re-queue call returns.
-    routeStatus({ state: 'in-review', queue: 'priority', stats: { ahead: 12, etaMinutes: 8 } });
+    if (res.status) routeStatus(res.status);
   };
 
   /* ── S12 / S13 ──────────────────────────────────────────────── */
@@ -375,8 +419,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
           <SplashScreen
             onGetStarted={startApplication}
             onSignIn={() => {
-              setExistingFromSplash(true);
-              go('existing-account');
+              setSigningIn(true);
+              go('get-started');
             }}
           />
         );
@@ -507,11 +551,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
             onPickFront={setIdFront}
             onPickBack={setIdBack}
             submitting={idSubmitting}
+            error={idError}
             onSubmit={async () => {
               setIdSubmitting(true);
-              const s = await api.submitIdDocument(idFront, idBack);
-              setIdSubmitting(false);
-              routeStatus(s);
+              setIdError(null);
+              try {
+                routeStatus(await api.submitIdDocument(idFront, idBack));
+              } catch (e) {
+                setIdError(messageOf(e));
+              } finally {
+                setIdSubmitting(false);
+              }
             }}
           />
         );
@@ -533,7 +583,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
             onToggleNotify={(k) => {
               const next = { ...notify, [k]: !notify[k] };
               setNotify(next);
-              api.saveNotifyPreferences(next);
+              api.saveNotifyPreferences(next).catch(() => setNotify(notify));
             }}
           />
         );
@@ -566,9 +616,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
             finishing={finishing}
             onContinue={async () => {
               setFinishing(true);
-              await api.completeOnboarding();
-              setFinishing(false);
-              onComplete({ displayName: draft.displayName, languages: draft.languages });
+              try {
+                await api.completeOnboarding();
+                await onComplete();
+              } finally {
+                setFinishing(false);
+              }
             }}
           />
         );
@@ -582,7 +635,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
             submitting={rulesSubmitting}
             onAccept={async () => {
               setRulesSubmitting(true);
-              await api.acceptCommunityRules(COMMUNITY_RULES_VERSION);
+              await api.acceptCommunityRules(COMMUNITY_RULES_VERSION).catch(() => {});
               setRulesSubmitting(false);
               go('vibe-dial-tutorial', { resetHistory: true });
             }}
@@ -599,9 +652,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, onSi
             finishing={finishing}
             onFinish={async () => {
               setFinishing(true);
-              await api.completeOnboarding();
-              setFinishing(false);
-              onComplete({ displayName: draft.displayName, languages: draft.languages });
+              try {
+                await api.completeOnboarding();
+                await onComplete();
+              } finally {
+                setFinishing(false);
+              }
             }}
           />
         );
