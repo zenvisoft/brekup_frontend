@@ -53,7 +53,7 @@ export const ReviewSubmitScreen: React.FC<ReviewSubmitScreenProps> = ({
       </div>
 
       <Card>
-        <Row label="Display name" value={draft.displayName} onEdit={() => onEdit('basic-profile')} />
+        <Row label="Full name" value={draft.displayName} onEdit={() => onEdit('basic-profile')} />
         <Row label="Languages" value={draft.languages.join(', ')} onEdit={() => onEdit('basic-profile')} />
         <Row label="Interests" value={draft.interests.join(', ')} onEdit={() => onEdit('basic-profile')} />
         <Row

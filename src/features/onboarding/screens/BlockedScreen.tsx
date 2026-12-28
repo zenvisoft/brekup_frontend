@@ -15,16 +15,16 @@ export interface BlockedScreenProps {
 
 const COPY: Record<BlockedScreenProps['reason'], { title: string; body: string }> = {
   underage: {
-    title: 'Brekup is for adults only.',
-    body: "You need to be 18 or older to use Brekup. This device can't be used to sign up.",
+    title: 'Brekup.com is for adults only.',
+    body: "You need to be 18 or older to use Brekup.com. This device can't be used to sign up.",
   },
   'banned-device': {
-    title: "This device can't join Brekup.",
+    title: "This device can't join Brekup.com.",
     body: 'This device or number is linked to an account that broke our community rules.',
   },
   'duplicate-face': {
     title: "We can't create this account.",
-    body: 'Brekup allows one account per person, and our checks matched you to an existing or removed account.',
+    body: 'Brekup.com allows one account per person, and our checks matched you to an existing or removed account.',
   },
 };
 

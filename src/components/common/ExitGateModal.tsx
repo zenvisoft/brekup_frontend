@@ -73,7 +73,7 @@ export const ExitGateModal: React.FC<ExitGateModalProps> = ({
               Step Through the Exit Gate?
             </h2>
             <p className="text-xs text-[#252525]/75 font-medium mt-0.5">
-              Hard exits are built into Brekup by design. Zero pressure, zero lingering.
+              Hard exits are built into Brekup.com by design. Zero pressure, zero lingering.
             </p>
           </div>
         </div>

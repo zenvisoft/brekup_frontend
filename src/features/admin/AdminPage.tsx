@@ -4,12 +4,13 @@
  * backend on every request.
  */
 import React, { useCallback, useEffect, useState } from 'react';
+import { Avatar } from '../../components/common/Avatar';
 import { http, messageOf } from '../../services/api';
 import type { DebatePrompt } from '../../types';
 
 interface Overview { approved: number; pending: number; waitlisted: number; suspended: number; openReports: number; online: number; calls: number }
 interface Application {
-  id: string; handle: string; displayName: string; status: string; reason: string; languages: string[]; interests: string[];
+  id: string; handle: string; displayName: string; picture: string | null; status: string; reason: string; languages: string[]; interests: string[];
   inviteCode: string | null; submittedAt: number; linkedProfiles: { platform: string; handle: string }[]; hasIdDocument: boolean;
 }
 interface Report {
@@ -116,7 +117,7 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
             if (draftKey.trim()) load(draftKey.trim());
           }}
         >
-          <h1 className="text-lg font-extrabold">Brekup admin</h1>
+          <h1 className="text-lg font-extrabold">Brekup.com admin</h1>
           <label className="block text-xs font-bold">
             Admin key
             <input type="password" autoFocus autoComplete="off" value={draftKey} onChange={(e) => setDraftKey(e.target.value)} className={`${input} mt-1.5 w-full`} />
@@ -139,7 +140,7 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
     <div className={shell}>
       <div className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-extrabold uppercase sm:text-2xl">Brekup moderation</h1>
+          <h1 className="text-xl font-extrabold uppercase sm:text-2xl">Brekup.com moderation</h1>
           <div className="flex flex-wrap gap-1.5">
             {TABS.map(([id, label]) => (
               <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id} className={`${pill} ${tab === id ? 'bg-[#1769E8] text-white' : 'bg-white/75'}`}>
@@ -172,6 +173,10 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
             {apps.length === 0 && <p className="text-sm font-semibold">Nobody is waiting.</p>}
             {apps.map((a) => (
               <div key={a.id} className={`${card} flex flex-col justify-between gap-4 sm:flex-row sm:items-center`}>
+                <div className="flex min-w-0 gap-4">
+                <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-lux-oxblood">
+                  <Avatar src={a.picture} name={a.displayName} className="text-[18px]" />
+                </span>
                 <div className="min-w-0 space-y-1 text-xs font-semibold">
                   <p className="text-base font-extrabold">
                     {a.displayName} <span className="text-xs font-semibold text-[#252525]/70">({a.handle})</span>
@@ -185,6 +190,7 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
                       <button type="button" onClick={() => viewId(a.id, 'back')} className="underline">ID back</button>
                     </p>
                   )}
+                </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <button type="button" onClick={() => act(`/applications/${a.id}/decision`, { decision: 'approved' }, `Approved ${a.displayName}.`)} className={`${pill} bg-[#E5F52D]`}>Approve</button>

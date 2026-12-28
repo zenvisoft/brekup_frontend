@@ -24,7 +24,7 @@ export const AdminConsolePage: React.FC<AdminConsolePageProps> = ({
           ADMIN & TRUST OPERATIONS
         </StickerBadge>
         <h1 className="text-xl sm:text-2xl font-extrabold text-[#252525] uppercase">
-          Brekup Moderation Console
+          Brekup.com Moderation Console
         </h1>
       </div>
 

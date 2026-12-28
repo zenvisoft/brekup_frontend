@@ -2,7 +2,7 @@
  * Playground: the centre panel of a live call (between the two videos), in two tabs.
  *  - Together (default): small things to do together so the conversation never stalls:
  *    a swipeable debate deck and a "this or that" quick pick, one game at a time.
- *  - Feed: posts ready to show each other.
+ *  - Memes: ready ones to drop on both screens, and a maker for your own (memes/).
  *
  * Luxury theme: spaced-capital tabs with a sliding champagne hairline, hairline cards,
  * Playfair italic for the words that matter. Still light-hearted in its copy, just quieter in its looks.
@@ -11,7 +11,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { CallSession } from '../../services/realtime';
 import { IcebreakerDeck } from './IcebreakerDeck';
 import type { Debate } from './BreakupCertificate';
-import { Feed } from './Feed';
+import { HairlineTabs } from './HairlineTabs';
+import { MemePanel, MemePanelProps } from './memes/MemePanel';
 
 const PAIRS: string[][] = [
   ['Coffee', 'Tea'],
@@ -33,16 +34,16 @@ const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 export interface PlaygroundProps {
   partnerName: string;
   session: CallSession;
-  /** A Feed post was put on screen for both of you; `mine` when you shared it. */
-  onShare: (summary: string, mine: boolean) => void;
+  /** Memes dropped on this call, and how to drop one. */
+  memes: Pick<MemePanelProps, 'shown' | 'onDrop' | 'onReact'>;
   /** Both of you voted on a debate (feeds the Breakup Certificate). */
   onDebate?: (debate: Debate) => void;
 }
 
-type Tab = 'together' | 'feed';
+type Tab = 'together' | 'memes';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'together', label: 'Together' },
-  { id: 'feed', label: 'Feed' },
+  { id: 'memes', label: 'Memes' },
 ];
 
 type Game = 'icebreaker' | 'thisorthat';
@@ -50,60 +51,6 @@ const GAMES: { id: Game; label: string }[] = [
   { id: 'icebreaker', label: 'Icebreaker' },
   { id: 'thisorthat', label: 'This or that' },
 ];
-
-/**
- * Two-option switch: labels side by side with a champagne hairline that slides under the active one.
- * `size="lg"` for the main tabs, `sm` for the game picker and the Feed's Yours / Shared.
- */
-export function HairlineTabs<T extends string>({
-  items,
-  value,
-  onChange,
-  label,
-  idPrefix,
-  size = 'lg',
-  badge,
-}: {
-  items: { id: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-  label: string;
-  idPrefix?: string;
-  size?: 'lg' | 'sm';
-  /** Optional count after an item's label. */
-  badge?: Partial<Record<T, React.ReactNode>>;
-}) {
-  const idx = Math.max(0, items.findIndex((i) => i.id === value));
-  return (
-    <div role="tablist" aria-label={label} className={`relative grid grid-cols-2 border-b ${size === 'lg' ? 'border-lux-line' : 'border-lux-line-soft'}`}>
-      <span
-        aria-hidden="true"
-        className="absolute -bottom-px left-0 h-px w-1/2 bg-lux-champagne transition-transform duration-500"
-        style={{ transitionTimingFunction: EASE, transform: `translateX(${idx * 100}%)` }}
-      />
-      {items.map(({ id, label: l }) => {
-        const on = id === value;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={idPrefix ? `${idPrefix}-${id}` : undefined}
-            aria-selected={on}
-            aria-controls={idPrefix ? `${idPrefix}panel-${id}` : undefined}
-            onClick={() => onChange(id)}
-            className={`flex items-center justify-center gap-2 font-lux-label transition-colors duration-300 focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-lux-champagne ${
-              size === 'lg' ? 'h-12 text-[13px]' : 'h-9 text-[11px]'
-            } ${on ? 'text-lux-champagne' : 'text-lux-taupe hover:text-lux-ivory'}`}
-          >
-            {l}
-            {badge?.[id]}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Champagne diamonds that scatter from the middle of the parent: the "you matched" flourish. */
 const Sparkle: React.FC = () => {
@@ -133,7 +80,7 @@ const Sparkle: React.FC = () => {
   );
 };
 
-export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, onShare, onDebate }) => {
+export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, memes, onDebate }) => {
   const [tab, setTab] = useState<Tab>('together');
   const [game, setGame] = useState<Game>('icebreaker');
   const [pairIdx, setPairIdx] = useState(0);
@@ -184,11 +131,11 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, on
       {/* Both panels stay mounted so a half-played round survives a tab switch. */}
       <div
         role="tabpanel"
-        id="brk-tabpanel-feed"
-        aria-labelledby="brk-tab-feed"
-        className={`${tab === 'feed' ? '' : 'hidden'} min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+        id="brk-tabpanel-memes"
+        aria-labelledby="brk-tab-memes"
+        className={`${tab === 'memes' ? '' : 'hidden'} min-h-0 flex-1`}
       >
-        <Feed session={session} partnerName={partnerName} onShare={onShare} />
+        <MemePanel session={session} partnerName={partnerName} {...memes} />
       </div>
 
       <div

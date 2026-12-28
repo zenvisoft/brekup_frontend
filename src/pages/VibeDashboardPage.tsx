@@ -197,7 +197,7 @@ export const VibeDashboardPage: React.FC<VibeDashboardPageProps> = ({
                       onClick={() => {
                         setSharedMemeId(m.id);
                         navigator.clipboard?.writeText(
-                          `"${m.caption}" - Shared from Brekup Vibe Playground`
+                          `"${m.caption}" - Shared from Brekup.com Vibe Playground`
                         );
                         showToast('Meme copied to clipboard!');
                         setTimeout(() => setSharedMemeId(null), 2000);

@@ -80,7 +80,7 @@ const drawPng = (lines: { you: string; partner: string; date: string; reason: st
   const champagne = themeColor('--lux-champagne', '#C9A66B');
   const garnet = themeColor('--lux-garnet', '#8E1B32');
   const SERIF = "'Playfair Display', Georgia, serif";
-  const LABEL = "'Barlow Condensed', 'Arial Narrow', sans-serif";
+  const LABEL = "'Inter', 'Helvetica Neue', Arial, sans-serif";
 
   // Onyx surround, ivory card, champagne double frame
   g.fillStyle = onyx;
@@ -381,7 +381,7 @@ export const BreakupCertificate: React.FC<BreakupCertificateProps> = ({ open, yo
           <span className="inline-flex items-center gap-2 border border-lux-line-soft px-3 py-1.5 font-lux-label text-[12px] text-lux-taupe">
             <Check size={13} strokeWidth={1.5} className="text-lux-champagne" /> Call complete · no sequel
           </span>
-          <h2 id={titleId} className="mt-6 font-lux-display text-[2.4rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.2rem]">
+          <h2 id={titleId} className="mt-6 lux-title">
             It’s not you.
             <br />
             <Accent>It’s the timer.</Accent>

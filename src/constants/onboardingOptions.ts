@@ -28,7 +28,7 @@ export const INTEREST_OPTIONS = [
 export const COMMUNITY_RULES_VERSION = '2026-11-v1';
 
 export const COMMUNITY_RULES: { title: string; body: string }[] = [
-  { title: 'Keep it platonic', body: 'Brekup is for conversations, not hookups. No flirting, no sexual content, ever.' },
+  { title: 'Keep it platonic', body: 'Brekup.com is for conversations, not hookups. No flirting, no sexual content, ever.' },
   { title: 'Respect, always', body: 'No hate, harassment, threats or slurs. Disagree with the take, not the person.' },
   { title: 'No recording', body: 'Screenshots, screen recordings and second-device filming get you banned.' },
   { title: 'Stay on camera, stay yourself', body: 'Show your real face. No pre-recorded video, filters that hide you, or impersonation.' },

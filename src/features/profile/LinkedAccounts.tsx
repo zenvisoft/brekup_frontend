@@ -89,7 +89,7 @@ const AccountTile: React.FC<{
               className="!h-10 !text-[14px]"
             />
             <Checkbox id={`consent-${platform.id}`} checked={consent} onChange={setConsent}>
-              <span className="text-[12px]">Brekup may view this public profile only to verify me. Nothing is posted.</span>
+              <span className="text-[12px]">Brekup.com may view this public profile only to verify me. Nothing is posted.</span>
             </Checkbox>
             <div className="flex gap-2">
               <button type="submit" disabled={!canLink} className={`${solidBtn} flex-1`}>

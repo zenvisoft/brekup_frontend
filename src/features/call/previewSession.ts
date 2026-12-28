@@ -1,6 +1,7 @@
 /**
  * DEV-ONLY: a pretend call, so the call screens can be checked without a second member. Your camera is
- * real; the partner has no video and simply answers. Nothing reaches the backend and no match is used up.
+ * real; the partner is
+ * your own camera again (to try the nudity blur) and simply answers. Nothing reaches the backend and no match is used up.
  */
 import type { CallSession, MatchFound } from '../../services/realtime';
 import type { DebatePrompt } from '../../types';
@@ -13,7 +14,7 @@ export const createPreviewSession = (debates: DebatePrompt[]): CallSession => {
     window.setTimeout(() => listeners.get(event)?.forEach((fn) => fn({ callId: CALL_ID, ...data })), delay);
   const match: MatchFound = {
     callId: CALL_ID,
-    partner: { handle: 'Preview Partner #0', vibe: 'Casual chill', language: 'English' },
+    partner: { handle: 'Preview-PRTN', vibe: 'Casual chill', language: 'English' },
     initiator: false,
     debates,
     callSeconds: 180,
@@ -38,9 +39,16 @@ export const createPreviewSession = (debates: DebatePrompt[]): CallSession => {
       if (event === 'call:ready' && !startedAt) {
         startedAt = Date.now();
         emit('call:started', { agora: null }, 600);
+        emit('call:reveal', {}, 5000);
         window.setTimeout(() => end('time-up'), 180_600);
       }
       if (event === 'call:end' && !data.skip) end('left');
+      if (event === 'call:safety') emit('call:safety', { hidden: data.hidden }); // you are also the one being hidden
+      if (event === 'call:share') {
+        const post = data.post ?? { id: `own-${Date.now()}`, source: 'meme', handle: 'You', time: '', text: '', meme: { cat: 'own', ...data.made } };
+        emit('call:shared', { ref: data.ref, post }, 80);
+        [0, 2, 0].forEach((kind, i) => emit('call:react', { kind }, 1500 + i * 260));
+      }
       if (event === 'call:vote') emit('call:vote', { debateId: data.debateId, mine: data.vote, theirs: Math.random() < 0.5 ? 'yes' : 'no' }, 900);
       if (event === 'call:pick') emit('call:pick', { round: data.round, theirs: Math.random() < 0.5 ? 0 : 1 }, 900);
       if (event === 'call:choice') emit('call:result', { mutual: data.keep }, 1200);

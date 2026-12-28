@@ -2,13 +2,14 @@
  * Onboarding UI primitives, luxury theme ("Garnet and champagne").
  *
  * Dark editorial look: onyx base, thin champagne hairlines, Playfair Display headlines with one
- * champagne italic accent, Barlow Condensed spaced capitals for labels and buttons, Inter for body.
+ * champagne italic accent, Inter in spaced capitals for labels and buttons, Inter for body.
  * Garnet is the only filled colour (primary buttons). No shadows, square corners.
  *
  * The older neobrutal primitives in ./ui.tsx are still used by the other pages until they move over.
  */
 import React from 'react';
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { Embers } from '../../../components/common/Embers';
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-lux-champagne';
 
@@ -21,6 +22,7 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-1 focus-visible:outli
  */
 export const OnboardingShell: React.FC<{ hero?: React.ReactNode; children: React.ReactNode }> = ({ hero, children }) => (
   <div className="relative min-h-dvh bg-lux-onyx font-lux-body text-lux-ivory antialiased selection:bg-lux-champagne selection:text-lux-onyx lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <Embers count={20} />
     {hero}
     <main className="relative flex min-h-dvh flex-col lg:justify-center lg:border-l lg:border-lux-line">
       <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] lg:max-w-[30rem] lg:flex-none lg:px-10 lg:py-16">
@@ -30,9 +32,9 @@ export const OnboardingShell: React.FC<{ hero?: React.ReactNode; children: React
   </div>
 );
 
-/** Text wordmark used where the logo image would be too heavy (mobile headers). */
+/** The logo, at the size of a header. */
 export const Wordmark: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <span className={`font-lux-display text-xl italic tracking-tight text-lux-ivory ${className}`}>Brekup</span>
+  <img src="/onboarding/Logo-com.png" alt="Brekup.com" width={1481} height={306} className={`h-6 w-auto ${className}`} />
 );
 
 export const StepHeader: React.FC<{
@@ -97,7 +99,7 @@ export const ScreenTitle: React.FC<{ eyebrow?: string; title: React.ReactNode; s
 }) => (
   <div className="flex flex-col gap-4 pb-9">
     {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-    <h1 className="font-lux-display text-[2.4rem] uppercase leading-[0.98] tracking-[-0.035em] text-lux-ivory">{title}</h1>
+    <h1 className="lux-heading text-lux-ivory">{title}</h1>
     {subtitle && <p className="text-[15px] leading-relaxed text-lux-taupe">{subtitle}</p>}
   </div>
 );
@@ -145,7 +147,7 @@ export const Button: React.FC<
       type="button"
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`group flex h-14 w-full items-center justify-center gap-3 px-6 font-lux-label text-[14px] transition-colors duration-300 disabled:cursor-not-allowed ${FOCUS} ${styles[variant]} ${className}`}
+      className={`lux-btn group flex h-14 w-full items-center justify-center gap-3 px-6 font-lux-label text-[14px] disabled:cursor-not-allowed ${variant === 'primary' || variant === 'gold' ? 'lux-sheen' : ''} ${FOCUS} ${styles[variant]} ${className}`}
       {...rest}
     >
       {loading ? <Loader2 size={17} className="animate-spin" /> : icon}
@@ -224,18 +226,21 @@ export const Checkbox: React.FC<{
   onChange: (v: boolean) => void;
   children: React.ReactNode;
   id: string;
-}> = ({ checked, onChange, children, id }) => (
+  /** Shown under the box, which turns red, until it is ticked. */
+  error?: string;
+}> = ({ checked, onChange, children, id, error }) => (
+  <>
   <label
     htmlFor={id}
     className={`flex cursor-pointer items-start gap-4 border p-4 transition-colors duration-300 ${
-      checked ? 'border-lux-champagne' : 'border-lux-line-soft hover:border-lux-line'
+      error ? 'border-lux-garnet-light bg-lux-oxblood' : checked ? 'border-lux-champagne' : 'border-lux-line-soft hover:border-lux-line'
     }`}
   >
-    <input id={id} type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     <span
       aria-hidden="true"
-      className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center border transition-colors peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-lux-champagne ${
-        checked ? 'border-lux-champagne bg-lux-champagne' : 'border-lux-taupe'
+      className={`mt-0.5 grid h-[22px] w-[22px] shrink-0 place-items-center border transition-colors peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-lux-champagne ${
+        checked ? 'border-lux-champagne bg-lux-champagne' : error ? 'border-lux-garnet-light' : 'border-lux-taupe'
       }`}
     >
       {checked && (
@@ -246,6 +251,12 @@ export const Checkbox: React.FC<{
     </span>
     <span className="text-[14px] leading-relaxed text-lux-ivory">{children}</span>
   </label>
+  {error && (
+    <p id={`${id}-error`} role="alert" className="mt-2.5 text-[13px] text-lux-garnet-light">
+      {error}
+    </p>
+  )}
+  </>
 );
 
 export const Chip: React.FC<{ selected: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }> = ({
@@ -339,7 +350,7 @@ export const Seal: React.FC<{ className?: string; label?: string }> = ({ classNa
         </defs>
         <circle cx="80" cy="80" r="78" fill="none" stroke="currentColor" strokeWidth="0.75" opacity="0.6" />
         <circle cx="80" cy="80" r="48" fill="none" stroke="currentColor" strokeWidth="0.75" opacity="0.6" />
-        <text fill="currentColor" textLength="386" lengthAdjust="spacing" style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 10.5 }}>
+        <text fill="currentColor" textLength="386" lengthAdjust="spacing" style={{ fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: 8.6 }}>
           <textPath href={`#${id}`}>{`${label.toUpperCase()} ${label.toUpperCase()}`}</textPath>
         </text>
       </svg>

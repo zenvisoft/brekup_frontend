@@ -14,6 +14,8 @@ export interface Me {
   /** Google account's email. Only its owner ever receives it. */
   email: string | null;
   displayName: string;
+  /** Google profile photo. Only its owner and admins ever receive it. */
+  picture: string | null;
   vibe: number;
   /** Anonymous ID for the watermark on protected screens. */
   viewerId: string;

@@ -19,12 +19,16 @@ import { http } from '../../services/api';
 import { CallEnded, CallSession, createSession, listen, socket } from '../../services/realtime';
 import { useSession } from '../../services/session';
 import type { DebatePrompt } from '../../types';
+import { Embers } from '../../components/common/Embers';
 import { CardStack } from './CardStack';
+import { MatchBurst, SearchRings } from './SearchFx';
 import { createPreviewSession } from './previewSession';
 import { FluidGlow } from './FluidGlow';
 import { LiveCall } from './LiveCall';
+import { safetyChecker } from './safety/checker';
 
 const SHUFFLE_MS = 2400;
+const CHECK_MS = 5000; // how often to make sure we are still in the queue
 const MATCH_HOLD_MS = 1700; // how long the "match" state shows before the call opens
 const REVEAL_MS = 1000; // the blur from search into the call
 
@@ -35,6 +39,9 @@ const QUERY: Record<string, [string, string, string]> = {
   lime: ['Who’s up for ', 'easy laughs', ' and zero agenda?'],
   cherry: ['Who’s bringing the ', 'hot takes', ' tonight?'],
 };
+
+/** What we are "doing" while the cards shuffle. */
+const HUNTING = ['Tuning in to the room…', 'Checking who’s awake…', 'Skipping the ones who say “I’m an open book”…', 'Finding a language you share…', 'Warming up the three minutes…'];
 
 const IS_DEV = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
 
@@ -59,6 +66,7 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
   // Why we can't search (e.g. out of matches), and whether it has been a while.
   const [problem, setProblem] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
+  const stuck = useRef(false); // searching again won't help (out of matches)
   const leaving = useRef(false); // reporting: the call ending must not start a new search
   // True while the call blurs into view over the search screen.
   const [revealing, setRevealing] = useState(false);
@@ -79,9 +87,11 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
   // Join the queue with the chosen vibe. The backend answers with 'match:found' (vibe and language only).
   useEffect(() => {
     let found = false;
+    let stopped = false;
     const join = () => {
       if (found) return;
       socket.emit('queue:join', { vibe }, (res: { ok: boolean; error?: string }) => {
+        stuck.current = !res.ok;
         if (res.ok) return setProblem(null);
         setProblem(res.error === 'no-matches-left' ? 'That was your last match for today. The deck refills at midnight.' : 'We couldn’t start the search. Go back and try again.');
       });
@@ -92,14 +102,24 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
         found = true;
         setSession(createSession(m));
         setPhase('matched');
+        navigator.vibrate?.([30, 50, 60]);
       }),
     ];
     setSlow(false);
     const late = window.setTimeout(() => setSlow(true), 15_000);
     if (socket.connected) join();
+    // The backend looks for someone every second for as long as we are in its queue. Make sure we still are.
+    const check = window.setInterval(() => {
+      if (found || !socket.connected || stuck.current) return;
+      socket.emit('queue:check', ({ waiting }: { waiting: boolean }) => {
+        if (!waiting && !stopped) join();
+      });
+    }, CHECK_MS);
     return () => {
       off.forEach((f) => f());
+      stopped = true;
       window.clearTimeout(late);
+      window.clearInterval(check);
       if (!found) socket.emit('queue:leave');
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,6 +140,9 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
+
+  // Load the nudity check while they wait, so it is ready when the call opens.
+  useEffect(() => void safetyChecker(), []);
 
   // Matches left, stats and Rolodex changed while we were here.
   useEffect(() => () => void refresh().catch(() => {}), [refresh]);
@@ -207,6 +230,7 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
           `}</style>
 
           <FluidGlow color={color} lux />
+          <Embers count={34} lively={searching && !problem} />
 
           <button
             type="button"
@@ -231,7 +255,11 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
             className="relative flex w-full flex-col items-center"
           >
             <div className="w-full animate-[brkCallIn_700ms_cubic-bezier(0.22,1,0.36,1)_80ms_both]">
-              <CardStack step={step} match={match} color={color} />
+              <div className="relative">
+                {searching && !problem && <SearchRings color={color} />}
+                <CardStack step={step} match={match} color={color} />
+                {!searching && <MatchBurst />}
+              </div>
             </div>
 
             <div aria-live="polite" className="flex max-w-xl flex-col items-center">
@@ -246,7 +274,7 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
               </div>
               <h1
                 key={searching ? 'searching' : 'matched'}
-                className="mt-5 text-balance text-center font-lux-display text-[2rem] uppercase leading-[0.98] tracking-[-0.035em] sm:text-[2.9rem]"
+                className="mt-5 text-balance text-center lux-heading"
                 style={{ animation: 'brkTextSwap 700ms cubic-bezier(0.22,1,0.36,1) 100ms both' }}
               >
                 {searching ? (
@@ -266,6 +294,11 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
                   </>
                 )}
               </h1>
+              {searching && !problem && !slow && online !== 1 && (
+                <p key={step} className="lux-rise mt-5 text-center text-[14px] text-lux-taupe">
+                  {HUNTING[step % HUNTING.length]}
+                </p>
+              )}
               {searching && (problem || slow || online === 1) && (
                 <p className="mt-5 max-w-sm text-center text-[14px] leading-relaxed text-lux-taupe">
                   {problem ?? (online === 1 ? 'You’re the only one in the lounge right now. Your call starts as soon as another member joins and taps Start matching.' : 'Quiet in here right now. We’ll keep looking for as long as you stay.')}

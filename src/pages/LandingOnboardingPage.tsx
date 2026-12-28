@@ -284,7 +284,7 @@ export const LandingOnboardingPage: React.FC<LandingOnboardingPageProps> = ({
 
                   <div className="p-3.5 rounded-2xl bg-white/45 backdrop-blur-md border border-white/85 flex items-center gap-2.5 text-xs font-semibold text-[#252525]/80">
                     <Lock className="w-4 h-4 shrink-0 text-[#1769E8]" />
-                    <span>Your number stays private. We only use it to keep Brekup safe.</span>
+                    <span>Your number stays private. We only use it to keep Brekup.com safe.</span>
                   </div>
                 </div>
               )}
@@ -405,7 +405,7 @@ export const LandingOnboardingPage: React.FC<LandingOnboardingPageProps> = ({
                     onClick={onCompleteOnboarding}
                     className="w-full py-4 rounded-full shiny-ink-btn text-white font-extrabold text-base hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    Enter Brekup Playground <Sparkles className="w-4 h-4 text-white" />
+                    Enter Brekup.com Playground <Sparkles className="w-4 h-4 text-white" />
                   </button>
                 </div>
               )}

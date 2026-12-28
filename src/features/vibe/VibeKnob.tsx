@@ -5,11 +5,13 @@
  *  - Drag around the knob (mouse / touch / pen) to turn it.
  *  - Mouse wheel or trackpad scroll over it.
  *  - Keyboard: ←/→ or ↑/↓ one step, PageUp/PageDown five steps, Home/End to the ends.
- * It snaps to STEPS detents across a 270° sweep; each detent clicks (and buzzes on phones).
+ * The knob follows your finger exactly and glides, like something with weight. It still clicks (and buzzes on
+ * phones) at each of STEPS detents across a 270° sweep, and settles on the nearest one when you let go.
+ * The moving parts are drawn outside React, once per screen refresh, so turning it stays smooth on slow phones.
  *
  * Presentational: value in, onChange out. The page decides what to do with the value.
  */
-import React, { useCallback, useEffect, useId, useRef } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { VIBE_DIAL_ZONES } from '../../constants/onboardingOptions';
 import { hapticTick, playDetent, playEndStop, unlockDialSound } from './dialSound';
 
@@ -42,6 +44,7 @@ const arcPath = (fromDeg: number, toDeg: number) => {
   return `M ${p0.x} ${p0.y} A ${ARC_R} ${ARC_R} 0 ${toDeg - fromDeg > 180 ? 1 : 0} 1 ${p1.x} ${p1.y}`;
 };
 
+const REDUCED = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const toStep = (v: number) => Math.round((Math.min(100, Math.max(0, v)) / 100) * STEPS);
 const toValue = (step: number) => Math.round((step / STEPS) * 100);
 /**
@@ -72,33 +75,109 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
   const lux = variant === 'lux';
   const colorAt = lux ? luxLightColor : lightColor;
   const knobRef = useRef<HTMLDivElement>(null);
-  const stepRef = useRef(toStep(value));
-  const drag = useRef<{ lastAngle: number; accum: number; lastT: number } | null>(null);
+  const turnRef = useRef<HTMLDivElement>(null); // the rotating layer
+  const markRef = useRef<HTMLSpanElement>(null); // the line on it
+  const maskRef = useRef<SVGPathElement>(null); // uncovers the lit part of the ring
+  const tipRef = useRef<SVGGElement>(null);
+  const tipDotRef = useRef<SVGCircleElement>(null);
 
+  // Everything in detents (0 to STEPS), with fractions while it moves.
+  const target = useRef(toStep(value)); // where it should be: your finger, or the detent it settles on
+  const shown = useRef(REDUCED() ? toStep(value) : 0); // where it is drawn; starts at zero and sweeps up
+  const speed = useRef(0);
+  const stepRef = useRef(toStep(value)); // the detent last clicked, which is the value
+  const drag = useRef<{ lastAngle: number; free: number; lastT: number } | null>(null);
+  const atEnd = useRef(false);
+  const frame = useRef(0);
+  const callbacks = useRef({ onChange, onCommit });
+  callbacks.current = { onChange, onCommit };
+
+  const paint = useCallback(() => {
+    const at = shown.current;
+    const f = Math.min(1, Math.max(0, at / STEPS));
+    const deg = START + at * DEG_PER_STEP;
+    const colour = colorAt(f);
+    if (turnRef.current) turnRef.current.style.transform = `rotate(${deg}deg)`;
+    if (markRef.current) {
+      markRef.current.style.background = colour;
+      markRef.current.style.boxShadow = lux ? `0 0 8px ${colour}` : `0 0 10px ${colour}, 0 0 2px #fff`;
+    }
+    maskRef.current?.setAttribute('stroke-dasharray', `${f} 2`);
+    tipRef.current?.setAttribute('transform', `rotate(${deg} 50 50)`);
+    if (tipDotRef.current) tipDotRef.current.style.fill = colour;
+  }, [colorAt, lux]);
+
+  /** Runs until the knob has caught up with its target. */
+  const glide = useCallback(() => {
+    if (frame.current) return;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.12, (now - last) / 1000);
+      last = now;
+      // A spring: tight under your finger, softer with a small overshoot when it settles by itself.
+      const [pull, drain] = drag.current ? [900, 58] : [210, 21];
+      for (let left = dt; left > 0; left -= 0.008) {
+        const t = Math.min(left, 0.008);
+        speed.current += ((target.current - shown.current) * pull - speed.current * drain) * t;
+        shown.current += speed.current * t;
+      }
+      const still = Math.abs(target.current - shown.current) < 0.004 && Math.abs(speed.current) < 0.02;
+      if (still || REDUCED()) {
+        shown.current = target.current;
+        speed.current = 0;
+      }
+      paint();
+      frame.current = still && !drag.current ? 0 : requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+  }, [paint]);
+
+  useLayoutEffect(paint, [paint]);
   useEffect(() => {
-    if (!drag.current) stepRef.current = toStep(value);
-  }, [value]);
+    glide();
+    return () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    };
+  }, [glide]);
 
-  /** Move by `delta` detents, clicking once per detent crossed. */
-  const nudge = useCallback(
-    (delta: number, intensity = 1) => {
-      if (!delta) return;
-      const from = stepRef.current;
-      const to = Math.min(STEPS, Math.max(0, from + delta));
-      if (to === from) {
+  // The value changed from outside (not by turning it).
+  useEffect(() => {
+    if (drag.current || toStep(value) === stepRef.current) return;
+    stepRef.current = target.current = toStep(value);
+    glide();
+  }, [value, glide]);
+
+  /** Turn to `to` (fractions allowed), clicking once per detent crossed. */
+  const turnTo = useCallback(
+    (to: number, intensity = 1) => {
+      const next = Math.min(STEPS, Math.max(0, to));
+      const stopped = next !== to;
+      if (stopped && !atEnd.current) {
         playEndStop();
         hapticTick(12);
-        return;
       }
-      const crossed = Math.abs(to - from);
-      for (let i = 0; i < Math.min(crossed, 6); i++) playDetent(intensity);
-      hapticTick();
-      if (to === 0 || to === STEPS) playEndStop();
-      stepRef.current = to;
-      onChange(toValue(to));
+      atEnd.current = stopped;
+      target.current = next;
+      const detent = Math.round(next);
+      const crossed = Math.abs(detent - stepRef.current);
+      if (crossed) {
+        for (let i = 0; i < Math.min(crossed, 6); i++) playDetent(intensity);
+        hapticTick();
+        stepRef.current = detent;
+        callbacks.current.onChange(toValue(detent));
+      }
+      glide();
     },
-    [onChange]
+    [glide],
   );
+  /** Rest on the nearest detent. */
+  const settle = useCallback(() => {
+    target.current = stepRef.current;
+    atEnd.current = false;
+    glide();
+    callbacks.current.onCommit?.(toValue(stepRef.current));
+  }, [glide]);
 
   const angleAt = (e: { clientX: number; clientY: number }) => {
     const r = knobRef.current!.getBoundingClientRect();
@@ -109,7 +188,8 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
     if (e.button !== 0) return;
     unlockDialSound();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { lastAngle: angleAt(e), accum: 0, lastT: performance.now() };
+    drag.current = { lastAngle: angleAt(e), free: target.current, lastT: performance.now() };
+    glide();
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -120,41 +200,39 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
     if (delta > 180) delta -= 360;
     if (delta < -180) delta += 360;
     d.lastAngle = a;
-    d.accum += delta;
-    const steps = Math.trunc(d.accum / DEG_PER_STEP);
-    if (steps) {
-      d.accum -= steps * DEG_PER_STEP;
-      const now = performance.now();
-      const speed = Math.abs(steps) / Math.max(1, now - d.lastT); // detents per ms
-      d.lastT = now;
-      nudge(steps, 1 - Math.min(0.6, speed * 8));
-    }
+    const now = performance.now();
+    const turned = delta / DEG_PER_STEP;
+    // A little past the ends is remembered, so turning back feels connected to your finger.
+    d.free = Math.min(STEPS + 1.5, Math.max(-1.5, d.free + turned));
+    const perMs = Math.abs(turned) / Math.max(1, now - d.lastT);
+    d.lastT = now;
+    turnTo(d.free, 1 - Math.min(0.6, perMs * 8));
   };
 
   const endDrag = () => {
     if (!drag.current) return;
     drag.current = null;
-    onCommit?.(toValue(stepRef.current));
+    settle();
   };
 
   // Wheel needs a non-passive listener so the page doesn't scroll while turning the knob.
   useEffect(() => {
     const el = knobRef.current;
     if (!el) return;
-    let acc = 0;
+    let rest = 0;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       unlockDialSound();
-      acc += -e.deltaY + e.deltaX;
-      const steps = Math.trunc(acc / 40);
-      if (steps) {
-        acc -= steps * 40;
-        nudge(steps);
-      }
+      turnTo(target.current + (-e.deltaY + e.deltaX) / 60);
+      window.clearTimeout(rest);
+      rest = window.setTimeout(settle, 160);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [nudge]);
+    return () => {
+      window.clearTimeout(rest);
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [turnTo, settle]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const map: Record<string, number> = {
@@ -170,16 +248,26 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
     if (!(e.key in map)) return;
     e.preventDefault();
     unlockDialSound();
-    nudge(map[e.key]);
-    onCommit?.(toValue(stepRef.current));
+    turnTo(stepRef.current + map[e.key]);
+    settle();
   };
 
-  const step = toStep(value);
-  const angle = START + step * DEG_PER_STEP;
-  const fraction = step / STEPS;
   const zone = zoneFor(value);
   const glowId = `vibe-glow-${useId().replace(/:/g, '')}`;
-  const tipColor = colorAt(fraction);
+  const maskId = `${glowId}-lit`;
+  const ring = useMemo(
+    () =>
+      Array.from({ length: SEGS }, (_, i) => (
+        <path
+          key={i}
+          d={arcPath(START + (i / SEGS) * SWEEP, START + ((i + 1) / SEGS) * SWEEP + 0.4)}
+          fill="none"
+          strokeWidth={ARC_WIDTH}
+          style={{ stroke: colorAt((i + 0.5) / SEGS) }}
+        />
+      )),
+    [colorAt],
+  );
 
   return (
     <div className={`relative aspect-square w-full select-none ${className}`}>
@@ -193,24 +281,20 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <mask id={maskId} maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120">
+            <path ref={maskRef} d={arcPath(START, START + SWEEP)} pathLength={1} fill="none" stroke="#fff" strokeWidth={ARC_WIDTH + 0.4} strokeLinecap="round" />
+          </mask>
         </defs>
         {/* Unlit track */}
         <path d={arcPath(START, START + SWEEP)} fill="none" strokeWidth={ARC_WIDTH} strokeLinecap="round" style={{ stroke: lux ? 'var(--lux-line-soft)' : 'var(--brk-neutral-800)' }} />
-        {/* Lit part, drawn as short segments so the colour can follow the curve */}
+        {/* Lit part: the whole coloured ring, uncovered as far as the knob is turned */}
         <g filter={`url(#${glowId})`}>
-          {Array.from({ length: Math.round(fraction * SEGS) }, (_, i) => (
-            <path
-              key={i}
-              d={arcPath(START + (i / SEGS) * SWEEP, START + ((i + 1) / SEGS) * SWEEP + 0.4)}
-              fill="none"
-              strokeWidth={ARC_WIDTH}
-              strokeLinecap={i === 0 ? 'round' : 'butt'}
-              style={{ stroke: colorAt((i + 0.5) / SEGS) }}
-            />
-          ))}
+          <g mask={`url(#${maskId})`}>{ring}</g>
           {/* Glowing tip at the current position */}
-          <circle cx={polar(angle).x} cy={polar(angle).y} r={2.1} style={{ fill: colorAt(fraction) }} />
-          <circle cx={polar(angle).x} cy={polar(angle).y} r={0.9} style={{ fill: lux ? 'var(--lux-ivory)' : '#fff' }} />
+          <g ref={tipRef}>
+            <circle ref={tipDotRef} cx={50} cy={50 - ARC_R} r={2.1} />
+            <circle cx={50} cy={50 - ARC_R} r={0.9} style={{ fill: lux ? 'var(--lux-ivory)' : '#fff' }} />
+          </g>
         </g>
       </svg>
 
@@ -261,17 +345,8 @@ export const VibeKnob: React.FC<VibeKnobProps> = ({ value, onChange, onCommit, c
         {/* Lux: engraved inner ring on the face */}
         {lux && <div className="absolute inset-[22%] rounded-full border border-lux-line" />}
         {/* Rotating layer: the indicator line */}
-        <div
-          className="absolute inset-0"
-          style={{
-            transform: `rotate(${angle}deg)`,
-            transition: drag.current ? 'transform 60ms linear' : 'transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-          }}
-        >
-          <span
-            className="absolute left-1/2 top-[9%] h-[15%] w-[3px] -translate-x-1/2 rounded-full"
-            style={{ background: tipColor, boxShadow: lux ? `0 0 8px ${tipColor}` : `0 0 10px ${tipColor}, 0 0 2px #fff` }}
-          />
+        <div ref={turnRef} className="absolute inset-0 will-change-transform">
+          <span ref={markRef} className="absolute left-1/2 top-[9%] h-[15%] w-[3px] -translate-x-1/2 rounded-full" />
         </div>
       </div>
     </div>

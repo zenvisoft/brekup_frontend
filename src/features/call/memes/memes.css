@@ -1,0 +1,45 @@
+/* Memes: lettering and the characters' idle motion. */
+.meme-line {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.01em;
+  text-shadow: 0 0.04em 0 #2a1a1e, 0 0 0.35em rgba(20, 8, 12, 0.55);
+  overflow-wrap: anywhere;
+}
+.meme-live .meme-body { transform-origin: 100px 200px; animation: memeBreathe 1.9s ease-in-out infinite alternate }
+.meme-live .meme-eyes { transform-origin: 100px 92px; animation: memeBlink 4.2s infinite }
+.meme-live .meme-flicker { transform-origin: 0 0; animation: memeFlicker 420ms ease-in-out infinite alternate }
+.meme-live .meme-drip { animation: memeDrip 1.5s ease-in infinite }
+.meme-live .meme-steam { animation: memeSteam 1.8s ease-in-out infinite }
+.meme-live .meme-buzz { transform-origin: 153px 154px; animation: memeBuzz 1.6s infinite }
+.meme-live .meme-float { animation: memeFloat 2.4s ease-in-out infinite alternate }
+.meme-live .meme-shades { animation: memeShades 3.6s cubic-bezier(0.3, 1.4, 0.5, 1) infinite }
+.meme-rays { animation: memeRays 40s linear infinite }
+@keyframes memeBreathe { from { transform: scale(1, 1) rotate(-1.2deg) } to { transform: scale(1.03, 0.965) rotate(1.2deg) } }
+@keyframes memeBlink { 0%, 94%, 100% { transform: none } 97% { transform: scaleY(0.08) } }
+@keyframes memeFlicker { from { transform: scale(1, 0.92) rotate(-3deg) } to { transform: scale(0.96, 1.12) rotate(3deg) } }
+@keyframes memeDrip { 0% { transform: translateY(-5px); opacity: 0 } 25% { opacity: 1 } 100% { transform: translateY(26px); opacity: 0 } }
+@keyframes memeSteam { 0% { transform: translateY(5px); opacity: 0 } 50% { opacity: 0.9 } 100% { transform: translateY(-9px); opacity: 0 } }
+@keyframes memeBuzz { 0%, 70%, 100% { transform: none } 74%, 82%, 90% { transform: rotate(5deg) } 78%, 86%, 94% { transform: rotate(-5deg) } }
+@keyframes memeFloat { from { transform: translateY(3px) } to { transform: translateY(-9px) } }
+@keyframes memeShades { 0% { transform: translateY(-70px); opacity: 0 } 18%, 100% { transform: none; opacity: 1 } }
+@keyframes memeRays { to { transform: rotate(360deg) } }
+
+/* A meme landing on the call */
+@keyframes memeSlam {
+  0% { opacity: 0; transform: translate(var(--from-x, 0), var(--from-y, 60vh)) rotate(-24deg) scale(0.25) }
+  60% { opacity: 1; transform: rotate(4deg) scale(1.07) }
+  80% { transform: rotate(-2.5deg) scale(0.98) }
+  100% { opacity: 1; transform: rotate(-1.5deg) scale(1) }
+}
+@keyframes memeAway { to { opacity: 0; transform: translateY(-40px) rotate(5deg) scale(0.8) } }
+@keyframes memeFuse { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+@keyframes reactUp {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3) }
+  12% { opacity: 1; transform: translate(calc(var(--sway) * 0.3), -8vh) scale(1.25) }
+  100% { opacity: 0; transform: translate(var(--sway), -58vh) scale(0.95) rotate(var(--spin)) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meme-live *, .meme-rays { animation: none !important }
+}

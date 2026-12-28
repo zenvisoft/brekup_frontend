@@ -43,7 +43,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
         <div className="flex items-baseline">
           <span className="font-display font-extrabold text-xl sm:text-2xl tracking-tight text-[#252525]">
-            brekup
+            brekup.com
           </span>
           <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-[#1769E8]">
             .com

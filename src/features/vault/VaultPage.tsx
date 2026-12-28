@@ -1,7 +1,7 @@
 /**
  * Meme Vault: everything you stole on a call. Built from the PRD:
  *  - Steal on a call saves a meme here for good; the vault is your social currency (4.4, MEM-2).
- *  - Free members get a base capacity; expansions come with Brekup Plus (7).
+ *  - Free members get a base capacity; expansions come with Brekup.com Plus (7).
  *  - Memes can be sent to Rolodex friends: notes and memes only, no chat (4.6, ROL-1, D6).
  *  - A protected screen: no screenshots in the native apps, a watermark with your anonymous ID on web (5.5).
  *  - Only anonymous handles are ever shown (6.3).
@@ -29,7 +29,8 @@ import type { AppPage } from '../shell/TopNav';
 import { FluidGlow } from '../call/FluidGlow';
 import { Popup } from '../call/Popup';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
-import { type Source, SOURCES } from '../call/Feed';
+import { MemeCard } from '../call/memes/MemeCard';
+import { type Source, SOURCES } from '../call/posts';
 import { Watermark } from '../../components/common/Watermark';
 import { http, messageOf } from '../../services/api';
 import { useSession } from '../../services/session';
@@ -70,6 +71,14 @@ const GRADE = { filter: 'saturate(0.75) contrast(1.05)' };
 
 /** The meme itself: picture, video thumbnail, track or plain text post. */
 const LootBody: React.FC<{ item: Loot; large?: boolean }> = ({ item, large }) => {
+  if (item.meme) {
+    return (
+      <div className={`relative ${large ? 'mx-auto max-w-[24rem]' : ''}`}>
+        <MemeCard meme={item.meme} still={!large} />
+        <Watermark />
+      </div>
+    );
+  }
   if (item.track) {
     return (
       <div className="flex items-center gap-3.5 border border-lux-line-soft p-2.5">
@@ -173,12 +182,12 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
 
       <div className="lux-vault relative flex flex-col gap-6">
         {/* ── Hero: intro + the safe ─────────────────────────────── */}
-        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-16">
+        <div className="grid items-center gap-12 lg:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-16">
           <div style={enter(0)}>
             <Eyebrow>
               <Lock size={12} strokeWidth={1.5} /> Protected screen · no screenshots
             </Eyebrow>
-            <h1 className="mt-6 font-lux-display text-[2.6rem] uppercase leading-[0.94] tracking-[-0.04em] sm:text-[3.6rem]">
+            <h1 className="mt-5 lux-title">
               The Meme Vault.
               <br />
               <Accent>Finders keepers.</Accent>
@@ -190,7 +199,7 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
             {/* Two equal halves on one line */}
             <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
               <Button onClick={() => onNavigate?.('home')} icon={<Sparkles size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
-                Go steal more
+                Steal more
               </Button>
               <Button variant="secondary" onClick={() => onNavigate?.('rolodex')} icon={<Send size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
                 Rolodex
@@ -410,7 +419,7 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
             <SourceTag source={shown.source} />
             <span className="font-lux-label text-[11px] text-lux-ivory">{shown.handle}</span>
           </div>
-          <h2 id={titleId} className="mt-4 font-lux-display text-[2rem] uppercase leading-[0.95] tracking-[-0.03em]">
+          <h2 id={titleId} className="mt-4 lux-heading">
             Lifted from <Accent>{shown.from}</Accent>
           </h2>
           <p className="mt-3 text-[13px] text-lux-taupe">
@@ -516,4 +525,4 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
       </p>
     </Popup>
   );
-};
+};

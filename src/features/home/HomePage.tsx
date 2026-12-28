@@ -5,10 +5,12 @@
  *    current mood, and Start matching on the right.
  * Rendered inside <AppShell bleed lux>, which provides the nav and background.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BatteryLow, Coffee, Zap } from 'lucide-react';
+import { WordSwap } from '../../components/common/WordSwap';
 import { http } from '../../services/api';
 import { useSession } from '../../services/session';
+import type { DebatePrompt } from '../../types';
 import { VibeKnob, zoneFor } from '../vibe/VibeKnob';
 import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
 import { VibeBackdrop } from './VibeBackdrop';
@@ -40,6 +42,28 @@ const LiveDiamond: React.FC = () => (
   </span>
 );
 
+/** Debate questions drifting past, over and over. Decoration: screen readers skip it. */
+const DebateTicker: React.FC<{ debates: DebatePrompt[]; className: string }> = ({ debates, className }) =>
+  debates.length > 0 ? (
+    <div
+      aria-hidden="true"
+      className={`overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,#000_8%,#000_92%,transparent)] ${className}`}
+    >
+      <div className="lux-marquee" style={{ ['--lux-loop' as string]: `${debates.length * 7}s` }}>
+        {[0, 1].map((half) => (
+          <div key={half} className="flex shrink-0">
+            {debates.map((d) => (
+              <span key={d.id} className="flex items-center whitespace-nowrap font-lux-display text-[17px] italic text-lux-ivory sm:text-[19px]">
+                <span className="mx-6 h-1.5 w-1.5 rotate-45 bg-lux-champagne" />
+                {d.question}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
 export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 50, onStartMatching }) => {
   const [vibe, setVibe] = useState(initialVibe);
   const { online, update } = useSession();
@@ -48,6 +72,11 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
     update((m) => ({ ...m, vibe: value }));
     http.put('/me/vibe', { value }).catch(() => {});
   };
+
+  const [debates, setDebates] = useState<DebatePrompt[]>([]);
+  useEffect(() => {
+    http.get<DebatePrompt[]>('/debates').then((all) => setDebates(all.slice(0, 12))).catch(() => {}); // decoration only
+  }, []);
 
   const zone = zoneFor(vibe);
   const ZoneIcon = ZONE_ICON[zone.color as keyof typeof ZONE_ICON] ?? Coffee;
@@ -86,13 +115,17 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
         className="relative mx-auto w-full max-w-6xl px-5 transition-[opacity,transform] duration-500 ease-in sm:px-8"
         style={leaving ? { opacity: 0, transform: 'translateY(-16px)' } : undefined}
       >
-        <div className="max-w-2xl">
+        <div className="lux-step max-w-2xl" style={{ ['--lux-from' as string]: '-28px' }}>
           <Eyebrow>
             {greeting()}
             {firstName ? `, ${firstName}` : ''}
           </Eyebrow>
-          <h1 className="mt-4 font-lux-display text-[2.3rem] uppercase leading-[0.95] tracking-[-0.035em] sm:mt-5 sm:text-[3.75rem]">
-            What’s your <Accent>frequency</Accent> tonight?
+          <h1 className="mt-5 lux-title">
+            What’s tonight’s
+            <br />
+            <Accent>
+              <WordSwap words={['frequency?', 'mood?', 'hot take?', 'damage?', 'plot twist?']} />
+            </Accent>
           </h1>
           {/* Phones: skip the intro line so the headline, count and dial have room to breathe. */}
           <p className="mt-5 hidden max-w-md text-base leading-relaxed text-lux-taupe sm:block">
@@ -107,13 +140,16 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
         </div>
       </div>
 
+      {/* What people argue about in here, drifting by. Wide screens have room for it beside the dial. */}
+      <DebateTicker debates={debates} className={`relative mt-9 transition-opacity duration-500 lg:hidden [@media(max-height:700px)]:hidden ${leaving ? 'opacity-0' : ''}`} />
+
       <div className="min-h-0 flex-1" />
 
       {/* ── Panel: only as tall as its content, pinned to the bottom ── */}
       <section
         ref={panelRef}
         aria-label="Vibe dial"
-        className="relative mt-40 pb-[max(1.75rem,env(safe-area-inset-bottom))]"
+        className="relative mt-44 pb-[max(1.75rem,env(safe-area-inset-bottom))]"
         // Slides with `top`, not `transform`: a transformed ancestor makes Chrome drop the glass's
         // backdrop blur for the whole animation. The page root clips it, so no scrollbar appears.
         style={{
@@ -122,6 +158,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
         }}
       >
         <GlassHumpPanel panelRef={panelRef} humpRef={humpRef} variant="lux" />
+        <DebateTicker debates={debates} className="absolute -top-14 right-0 hidden lg:left-[calc(max(0px,(100vw-72rem)/2)+25rem)] lg:block" />
 
         {/* Knob + mood on the left (under the hero text); Start matching on the right. Stacked on phones. */}
         <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-7 px-5 sm:flex-row sm:items-end sm:justify-between sm:px-8">
@@ -137,7 +174,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
               </span>
             </div>
 
-            <div className="relative mt-3 flex flex-col items-center gap-2 text-center">
+            <div key={zone.label} className="lux-rise relative mt-3 flex sm:mt-6 flex-col items-center gap-2 text-center">
               <span className="flex items-center gap-2.5 font-lux-display text-[1.45rem] italic leading-none text-lux-champagne sm:text-[1.6rem]">
                 <ZoneIcon size={18} strokeWidth={1.25} />
                 {zone.label}
@@ -149,7 +186,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
           </div>
 
           <div className="flex w-full max-w-xs flex-col items-center gap-3">
-            <Button onClick={startMatching}>Start matching</Button>
+            <Button onClick={startMatching} className="lux-pulse">Start matching</Button>
             <span className="hidden font-lux-label text-[12px] text-lux-taupe sm:inline">Live in under 60 seconds</span>
           </div>
         </div>

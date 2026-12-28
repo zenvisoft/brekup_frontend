@@ -76,7 +76,7 @@ export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({ entryS
                 <span>MESSAGES • NOW</span>
               </div>
               <p className="text-[11px] sm:text-xs font-extrabold text-[#252525] mt-0.5 leading-tight">
-                Your Brekup code is <span className="text-[#1769E8]">846 916</span>
+                Your Brekup.com code is <span className="text-[#1769E8]">846 916</span>
               </p>
             </div>
           ) : (

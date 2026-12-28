@@ -70,7 +70,7 @@ export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
   const appIdx = APPLICATION_STEP_LABELS.findIndex((s) => s.step === step);
 
   return (
-    <aside className="relative hidden h-dvh overflow-hidden bg-lux-oxblood lg:sticky lg:top-0 lg:flex lg:flex-col" aria-label="About Brekup">
+    <aside className="relative hidden h-dvh overflow-hidden bg-lux-oxblood lg:sticky lg:top-0 lg:flex lg:flex-col" aria-label="About Brekup.com">
       {video ? (
         <GradedVideo src={video.src} alt={video.alt} position={video.position} />
       ) : (
@@ -94,7 +94,7 @@ export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
 
       {/* Top bar */}
       <div className="relative z-10 flex items-center justify-between p-10 xl:p-14">
-        <img src="/onboarding/Logo.png" alt="Brekup" width={1221} height={306} className="h-8 w-auto xl:h-9" />
+        <img src="/onboarding/Logo-com.png" alt="Brekup.com" width={1481} height={306} className="h-8 w-auto xl:h-9" />
         <span className="font-lux-label text-[12px] text-lux-champagne">Verified members · 18+</span>
       </div>
 

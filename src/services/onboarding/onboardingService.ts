@@ -24,13 +24,13 @@ export const getInviteCodeFromUrl = (): string | null => {
 export const validateInviteCode = (code: string) => http.post<InviteCodeResult>('/onboarding/invite/validate', { code });
 
 /** S3 → "Age 18 or over?" Only called when a provider shares a birthday. Under 18 blocks the device. */
-export const submitAgeGate = (dob: DateOfBirth) => http.post<{ allowed: boolean }>('/onboarding/age-gate', { dob });
+export const submitAgeGate = (dob: DateOfBirth) => http.postPatiently<{ allowed: boolean }>('/onboarding/age-gate', { dob });
 
 /** S4 → phone OTP: send code. */
 export const sendPhoneOtp = (phone: string) => http.post<{ resendAfterSeconds: number }>('/auth/otp/send', { phone });
 
-/** A new applicant's own first name and email, from their Google account. */
-export interface GoogleDetails { name: string; email: string | null }
+/** A new applicant's own name, email and photo, from their Google account. */
+export interface GoogleDetails { name: string; email: string | null; picture: string | null }
 
 /**
  * S4 → verify identity, then "Phone or device already used or banned?" Success also signs the person in.
@@ -38,11 +38,11 @@ export interface GoogleDetails { name: string; email: string | null }
  */
 export const verifyIdentity = async (
   method: IdentityMethod,
-  credential: { phone?: string; otp?: string; code?: string },
+  credential: { phone?: string; otp?: string; code?: string; /** Only find an account, never open one. */ signIn?: boolean },
   consents: { ageDeclared: boolean; termsAccepted: boolean },
 ): Promise<{ ok: true; result: IdentityCheckResult; dob?: DateOfBirth; google?: GoogleDetails } | { ok: false; error: 'wrong-otp' }> => {
   try {
-    const res = await http.post<{ result: IdentityCheckResult; dob?: DateOfBirth; google?: GoogleDetails }>('/auth/verify', { method, ...credential, consents });
+    const res = await http.postPatiently<{ result: IdentityCheckResult; dob?: DateOfBirth; google?: GoogleDetails }>('/auth/verify', { method, ...credential, consents });
     return { ok: true, ...res };
   } catch (e) {
     if (e instanceof ApiError && e.code === 'wrong-otp') return { ok: false, error: 'wrong-otp' };

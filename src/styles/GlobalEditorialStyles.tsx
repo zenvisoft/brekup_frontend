@@ -3,18 +3,16 @@ import React from 'react';
 // --- BESPOKE EDITORIAL FONT & GLASS SYSTEM ---
 export const GlobalEditorialStyles = () => (
   <style>{`
-    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
-
     .font-display {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       letter-spacing: -0.025em;
     }
     .font-editorial-serif {
-      font-family: 'Instrument Serif', Georgia, serif;
+      font-family: 'Playfair Display', Georgia, serif;
       letter-spacing: -0.01em;
     }
     .font-body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .glass-surface {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(255, 255, 255, 0.68) 100%);

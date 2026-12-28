@@ -9,7 +9,7 @@
  */
 import type { OnboardingStep } from './types';
 
-export type HeroPhase = 'intro' | 'apply' | 'review' | 'approved' | 'blocked';
+export type HeroPhase = 'intro' | 'signin' | 'apply' | 'review' | 'approved' | 'blocked';
 
 export interface HeroContent {
   /** Headline split so the middle part renders as a champagne serif italic accent. */
@@ -63,6 +63,7 @@ const HERO_VIDEOS = {
  */
 export const VIDEO_FOR_STEP: Record<OnboardingStep, HeroVideo | undefined> = {
   splash: HERO_VIDEOS.dinner,
+  'sign-in': HERO_VIDEOS.profile,
   'get-started': HERO_VIDEOS.dinner,
   'existing-account': HERO_VIDEOS.dinner,
   'basic-profile': HERO_VIDEOS.profile,
@@ -83,6 +84,7 @@ export const VIDEO_FOR_STEP: Record<OnboardingStep, HeroVideo | undefined> = {
 
 export const PHASE_FOR_STEP: Record<OnboardingStep, HeroPhase> = {
   splash: 'intro',
+  'sign-in': 'signin',
   'existing-account': 'intro',
   'get-started': 'apply',
   'basic-profile': 'apply',
@@ -107,6 +109,11 @@ export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
     headline: ['Three minutes. One ', 'stranger', '. Zero small talk.'],
     body: 'Spin your vibe, match with someone on the same wavelength, and decide together if it’s worth keeping in touch.',
   },
+  signin: {
+    eyebrow: 'Members’ entrance',
+    headline: ['Same table. New ', 'stranger', '.'],
+    body: 'Your Rolodex, your stolen memes and today’s matches are right where you left them.',
+  },
   apply: {
     eyebrow: 'Your application',
     headline: ['Real people only. That’s the ', 'whole point', '.'],
@@ -124,7 +131,7 @@ export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
   },
   blocked: {
     eyebrow: 'Safety first',
-    headline: ['Brekup only works if it’s ', 'safe', ' for everyone.'],
+    headline: ['Brekup.com only works if it’s ', 'safe', ' for everyone.'],
     body: 'We’re strict about age and identity so every conversation can be fun without worrying about who’s on the other side.',
   },
 };

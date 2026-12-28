@@ -3,6 +3,7 @@
  * Pages render only their own content; the shell owns the background and spacing.
  */
 import React from 'react';
+import { Embers } from '../../components/common/Embers';
 import { AppPage, TopNav } from './TopNav';
 
 export interface AppShellProps {
@@ -19,11 +20,14 @@ export interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({ current, onNavigate, displayName, avatarUrl, bleed = false, onSignOut, children }) => (
   <div className="flex min-h-dvh flex-col bg-lux-onyx font-lux-body text-lux-ivory antialiased selection:bg-lux-champagne selection:text-lux-onyx">
     <TopNav current={current} onNavigate={onNavigate} displayName={displayName} avatarUrl={avatarUrl} onSignOut={onSignOut} />
+    <Embers />
+    {/* A new page fades in. Only fades: some pages have full-screen backdrops that a moving parent would drag along. */}
     <main
+      key={current}
       className={
         bleed
-          ? 'flex w-full flex-1 flex-col pt-24 sm:pt-32'
-          : 'mx-auto w-full max-w-6xl px-5 pb-16 pt-24 sm:px-8 sm:pt-32' // same width and side padding as the nav, so edges line up
+          ? 'lux-fade flex w-full flex-1 flex-col pt-24 sm:pt-32'
+          : 'lux-fade mx-auto w-full max-w-6xl px-5 pb-16 pt-24 sm:px-8 sm:pt-32' // same width and side padding as the nav, so edges line up
       }
     >
       {children}

@@ -257,7 +257,7 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, session, partner
           {phase === 'waiting' ? (
             <div key="waiting" className="flex flex-col items-center" aria-live="polite">
               <Eyebrow centered className="mt-12">Sealed and secret</Eyebrow>
-              <h2 id={titleId} className="mt-4 font-lux-display text-[2.3rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.3rem]">
+              <h2 id={titleId} className="mt-4 lux-title">
                 Your vote’s in.
                 <br />
                 <Accent>
@@ -284,7 +284,7 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, session, partner
               {phase === 'matched' ? (
                 <>
                   <Eyebrow centered className="lux-kit-up mt-12">It’s mutual</Eyebrow>
-                  <h2 id={titleId} className="lux-kit-up mt-5 font-lux-display text-[2.3rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.3rem]">
+                  <h2 id={titleId} className="lux-kit-up mt-5 lux-title">
                     <Accent>{partner}</Accent> is in
                     <br />
                     your Rolodex.
@@ -296,7 +296,7 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, session, partner
               ) : (
                 <>
                   <Eyebrow centered className="lux-kit-up mt-12">Plot twist</Eyebrow>
-                  <h2 id={titleId} className="lux-kit-up mt-5 font-lux-display text-[2.3rem] uppercase leading-[0.95] tracking-[-0.035em] sm:text-[3.3rem]">
+                  <h2 id={titleId} className="lux-kit-up mt-5 lux-title">
                     You two
                     <br />
                     <Accent>broke up</Accent>.
@@ -334,7 +334,7 @@ export const KeepInTouch: React.FC<KeepInTouchProps> = ({ open, session, partner
             <Countdown left={left} total={session.keepSeconds} running={running} />
           </div>
 
-          <h2 id={titleId} className="mt-5 font-lux-display text-[2.1rem] uppercase leading-[0.95] tracking-[-0.035em] sm:-mt-3 sm:text-[4rem] sm:leading-[0.93] sm:tracking-[-0.04em]">
+          <h2 id={titleId} className="mt-5 lux-title">
             Same table,
             <br />
             <Accent>another time?</Accent>

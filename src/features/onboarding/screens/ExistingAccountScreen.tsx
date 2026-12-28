@@ -27,7 +27,7 @@ export const ExistingAccountScreen: React.FC<ExistingAccountScreenProps> = ({ ma
         subtitle={
           <>
             {maskedIdentifier ? <>{maskedIdentifier} is </> : 'This number or device is '}
-            already linked to a Brekup account. Sign in instead of applying again.
+            already linked to a Brekup.com account. Sign in instead of applying again.
           </>
         }
       />

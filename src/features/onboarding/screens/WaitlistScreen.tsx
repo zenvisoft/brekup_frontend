@@ -52,7 +52,7 @@ export const WaitlistScreen: React.FC<WaitlistScreenProps> = (p) => {
             Good things <Accent>take a minute</Accent>.
           </>
         }
-        subtitle="We let people in in small batches to keep the vibe right. You're approved to join once your spot comes up."
+        subtitle="We let people in in small batches to keep the vibe right. Once your spot comes up, this page moves on by itself."
       />
 
       <div className="flex flex-col gap-4">

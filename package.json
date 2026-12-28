@@ -9,11 +9,16 @@
     "tunnel": "node scripts/tunnel.mjs",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit",
+    "test": "node --test tests/safety.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
     "agora-rtc-sdk-ng": "^4.25.0",
     "lucide-react": "^0.469.0",
+    "nsfwjs": "^4.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "socket.io-client": "^4.8.4"

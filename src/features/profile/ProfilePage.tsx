@@ -1,19 +1,20 @@
 /**
  * Profile: your corner of the lounge. Built from the PRD:
- *  - Member pass: verified selfie (only you see it here), anonymous handle, vibe, verification, invited by (2.1, 2.3, D6).
+ *  - Member pass: verified selfie (only you see it here), username, vibe, verification, invited by (2.1, 2.3, D6).
  *  - Breakup record: calls, certificates, debates, memes stolen (6.3, 4.4).
  *  - Standing: trust score and capture strikes (2.2 inviter accountability, 5.5 strike system).
  *  - Invites: limited, single-use, expiring codes; share the invite card (2.2, 6.1).
  *  - Matching: languages (the only profile field matching uses) and today's matches (D2, 7).
  *  - Linked profiles: the public socials linked for verification (onboarding S7); connect or detach.
- *  - Meme Vault capacity, and what Brekup Plus will add (7).
- * Real names, faces and social handles are never shown to other members.
+ *  - Meme Vault capacity, and what Brekup.com Plus will add (7).
+ * Full names, photos and social handles are never shown to other members; the username carries the first name.
  * The search screen's pointer-following glow sits behind the page.
  *
  * Luxury theme: a black-and-champagne member card, hairline panels, Playfair italic figures.
  */
 import React, { useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { Avatar } from '../../components/common/Avatar';
 import {
   Archive,
   ArrowUpRight,
@@ -61,16 +62,6 @@ interface Stats {
   inviteDays: number;
   linkedProfiles: LinkedProfiles;
 }
-
-const initials = (handle: string) =>
-  handle
-    .replace(/#\d+/, '')
-    .trim()
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
 /** Hairline panel on a smoky surface. */
 const Panel: React.FC<{ title: string; icon: LucideIcon; action?: React.ReactNode; className?: string; children: React.ReactNode }> = ({
@@ -126,8 +117,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
   const vaultCount = stats?.vault ?? 0;
   const linked = stats?.linkedProfiles ?? {};
   const linkedCount = Object.keys(linked).length;
-  const handleNo = handle.match(/#\d+$/)?.[0];
-  const handleName = handle.replace(/\s*#\d+$/, '');
+  const handleNo = handle.match(/-([A-Z]{4})$/)?.[1];
+  const handleName = handle.replace(/-[A-Z]{4}$/, '');
   const invitesLeft = profile.inviteCodes.filter((c) => !c.used).length;
   const agreeRate = stats?.debatesTotal ? Math.round((stats.debatesAgreed / stats.debatesTotal) * 100) : null;
 
@@ -138,7 +129,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
   }, [copied]);
 
   const inviteLink = (code: string) => `${window.location.origin}/?invite=${code}`;
-  const inviteText = (code: string) => `You’ve been invited to Brekup by ${handle}. Use code ${code} at ${inviteLink(code)}`;
+  const inviteText = (code: string) => `You’ve been invited to Brekup.com by ${handle}. Use code ${code} at ${inviteLink(code)}`;
 
   const copy = async (code: string) => {
     try {
@@ -151,7 +142,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
 
   const share = async (code: string) => {
     try {
-      if (navigator.share) await navigator.share({ title: 'You’ve been invited to Brekup', text: inviteText(code) });
+      if (navigator.share) await navigator.share({ title: 'You’ve been invited to Brekup.com', text: inviteText(code) });
       else {
         await navigator.clipboard.writeText(inviteText(code));
         setCopied(code);
@@ -183,8 +174,35 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
       <FluidGlow color="var(--lux-garnet)" lux />
 
       <div className="lux-prof relative flex flex-col gap-6">
-        {/* ── Hero: member card + intro ─────────────────────────── */}
-        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)] lg:gap-16">
+        {/* ── Hero: intro + member card ─────────────────────────── */}
+        <div className="grid items-center gap-12 lg:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-16">
+          {/* Intro */}
+          <div style={enter(1)}>
+            <Eyebrow>
+              <EyeOff size={12} strokeWidth={1.5} /> Only you can see this page
+            </Eyebrow>
+            <h1 className="mt-5 lux-title">
+              {firstName ? `Hey ${firstName},` : 'Hey you,'}
+              <br />
+              <Accent>
+                serial <span className="whitespace-nowrap">breaker-upper.</span>
+              </Accent>
+            </h1>
+            <p className="mt-6 max-w-md text-[15px] leading-relaxed text-lux-taupe">
+              {stats.certificates} breakups, zero regrets. Matches only ever see <span className="text-lux-ivory">{handle}</span>, your vibe and your language.
+              Never your full name, your photo or your socials, and your face only when you reveal it.
+            </p>
+            {/* Two equal halves on one line */}
+            <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
+              <Button onClick={() => onNavigate('home')} icon={<Sparkles size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
+                Find a table
+              </Button>
+              <Button variant="secondary" onClick={() => onNavigate('vault')} icon={<Archive size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
+                Meme Vault
+              </Button>
+            </div>
+          </div>
+
           {/* Member card: landscape, photo on the left, a few facts on the right */}
           <div className="relative mx-auto w-full max-w-[540px]">
             <div
@@ -197,9 +215,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
               {/* Inner hairline */}
               <span aria-hidden="true" className="pointer-events-none absolute inset-2 border border-lux-line" />
 
-              {/* Your initials. The selfie check does not keep a photo. */}
+              {/* Your Google photo, or initials. The selfie check does not keep a photo. */}
               <div className="relative m-3 aspect-[4/3] shrink-0 overflow-hidden sm:aspect-auto sm:w-[38%]">
-                <div className="absolute inset-0 grid place-items-center bg-lux-oxblood font-lux-display text-6xl italic text-lux-champagne">{initials(handle)}</div>
+                <div className="absolute inset-0 grid place-items-center bg-lux-oxblood">
+                  <Avatar src={me?.picture} name={displayName} className="text-6xl" />
+                </div>
                 <div className="pointer-events-none absolute inset-1.5 border border-lux-line" />
                 <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 border border-lux-champagne bg-[color-mix(in_srgb,var(--lux-onyx)_70%,transparent)] px-2 py-1 font-lux-label text-[11px] text-lux-champagne backdrop-blur-sm">
                   <BadgeCheck size={12} strokeWidth={1.5} /> Verified
@@ -223,8 +243,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
 
                 <dl className="text-sm">
                   {[
+                    ['Name', displayName || '—'],
                     ['Since', new Date(stats.memberSince).toLocaleDateString('en', { month: 'long', year: 'numeric' })],
-                    ['Vouched by', stats.invitedBy ?? 'Brekup'],
+                    ['Vouched by', stats.invitedBy ?? 'Brekup.com'],
                   ].map(([k, v]) => (
                     <div key={k} className="flex items-baseline justify-between gap-4 border-t border-lux-line-soft py-2.5">
                       <dt className="shrink-0 font-lux-label text-[11px] text-lux-taupe">{k}</dt>
@@ -239,33 +260,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
                   </div>
                 </dl>
               </div>
-            </div>
-          </div>
-
-          {/* Intro */}
-          <div style={enter(1)}>
-            <Eyebrow>
-              <EyeOff size={12} strokeWidth={1.5} /> Only you can see this page
-            </Eyebrow>
-            <h1 className="mt-6 font-lux-display text-[2.6rem] uppercase leading-[0.94] tracking-[-0.04em] sm:text-[3.6rem]">
-              {firstName ? `Hey ${firstName},` : 'Hey you,'}
-              <br />
-              <Accent>
-                serial <span className="whitespace-nowrap">breaker-upper.</span>
-              </Accent>
-            </h1>
-            <p className="mt-6 max-w-md text-[15px] leading-relaxed text-lux-taupe">
-              {stats.certificates} breakups, zero regrets. Matches only ever see <span className="text-lux-ivory">{handle}</span>, your vibe and your language.
-              Never your name, your socials or your face before it’s verified.
-            </p>
-            {/* Two equal halves on one line */}
-            <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
-              <Button onClick={() => onNavigate('home')} icon={<Sparkles size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
-                Find a table
-              </Button>
-              <Button variant="secondary" onClick={() => onNavigate('vault')} icon={<Archive size={17} strokeWidth={1.5} />} arrow={false} className="!px-4">
-                Meme Vault
-              </Button>
             </div>
           </div>
         </div>
@@ -489,7 +483,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
               <span aria-hidden="true" className="pointer-events-none absolute inset-2 border border-lux-line" />
               <div className="relative flex flex-wrap items-center gap-3">
                 <Crown size={20} strokeWidth={1.25} className="text-lux-champagne" />
-                <h2 className="font-lux-display text-[1.7rem] italic leading-none text-lux-ivory">Brekup Plus</h2>
+                <h2 className="font-lux-display text-[1.7rem] italic leading-none text-lux-ivory">Brekup.com Plus</h2>
                 <span className="border border-lux-champagne px-2 py-0.5 font-lux-label text-[11px] text-lux-champagne">Coming soon</span>
               </div>
               <p className="relative mt-3 text-[13px] text-lux-taupe">Core matching stays free, forever. Plus is for the regulars.</p>

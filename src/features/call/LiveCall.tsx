@@ -9,11 +9,17 @@
  * Video and audio are live, through Agora or straight between the browsers (useCallConnection.ts).
  */
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Flag, Mic, MicOff, PhoneOff, ScanFace, ScreenShare, Sparkles, Video, VideoOff, VolumeX, X } from 'lucide-react';
+import { Eye, Flag, Mic, MicOff, PhoneOff, ScanFace, ShieldAlert, Smile, Sparkles, Video, VideoOff, VolumeX, X } from 'lucide-react';
 import type { CallEnded, CallSession } from '../../services/realtime';
 import { useSession } from '../../services/session';
-import { RemoteVideo } from './RemoteVideo';
+import { RemoteVideo, REVEAL_MS } from './RemoteVideo';
 import { useCallConnection } from './useCallConnection';
+import { useVideoSafety } from './safety/useVideoSafety';
+import { SafetyDevPanel } from './safety/SafetyDevPanel';
+import { FilterTray } from './filters/FilterTray';
+import { MemePanelProps } from './memes/MemePanel';
+import { Drop, MemeStage } from './memes/MemeStage';
+import { FloatingReactions, useReactions } from './memes/Reactions';
 import { Playground } from './Playground';
 import { ReportDialog } from './ReportDialog';
 import { BreakupCertificate, Debate } from './BreakupCertificate';
@@ -28,7 +34,7 @@ const useCountdown = (startedAt: number | null, total: number) => {
     return () => window.clearInterval(id);
   }, [startedAt]);
   const left = startedAt === null ? total : Math.min(total, Math.max(0, Math.ceil(total - (now - startedAt) / 1000)));
-  return `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  return { left, text: `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}` };
 };
 
 export interface LiveCallProps {
@@ -95,8 +101,10 @@ const SelfTile: React.FC<{
   muted: boolean;
   faceStyle: React.CSSProperties;
   boundsRef: React.RefObject<HTMLElement>;
+  /** Extra room at the bottom, while something else is open there. */
+  lift: number;
   style?: React.CSSProperties;
-}> = ({ stream, failed, cameraOn, muted, faceStyle, boundsRef, style }) => {
+}> = ({ stream, failed, cameraOn, muted, faceStyle, boundsRef, lift, style }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [corner, setCorner] = useState<Corner>('br');
   const [box, setBox] = useState({ W: 0, H: 0, w: 0, h: 0 });
@@ -122,7 +130,7 @@ const SelfTile: React.FC<{
   const wide = box.W >= 640;
   const SIDE = wide ? 28 : 16;
   const TOP = wide ? 160 : 132; // below the name block
-  const BOTTOM = wide ? 132 : 112; // above the controls
+  const BOTTOM = (wide ? 132 : 112) + lift; // above the controls
   const at = (c: Corner) => ({
     x: c[1] === 'l' ? SIDE : box.W - box.w - SIDE,
     y: c[0] === 't' ? TOP : box.H - box.h - BOTTOM,
@@ -278,13 +286,21 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
     filter: blurFaces ? 'blur(28px) saturate(0.8)' : undefined,
     transition: 'filter 400ms ease',
   };
-  const nextId = useRef(0);
-  const [sharing, setSharing] = useState<{
-    id: number;
-    summary: string;
-    mine: boolean;
-  } | null>(null);
-  const { local: stream, remote, cameraProblem, retryCamera, startedAt, problem, theirCameraOff } = useCallConnection(session, muted, cameraOn);
+  /** Your own picture, blurred the way they see you until you reveal. The amount fits the size it is shown at. */
+  const selfStyle = (px: number): React.CSSProperties =>
+    blurFaces ? faceStyle : { filter: `blur(${revealed ? 0 : px}px)`, transition: `filter ${REVEAL_MS}ms cubic-bezier(0.4,0,0.2,1)` };
+  const { selfView: stream, filter, filterStatus, setFilter, remote, cameraProblem, retryCamera, startedAt, problem, theirCameraOff, hiddenForThem, revealed, reveal, theyRevealed } = useCallConnection(session, muted, cameraOn);
+  // Blurs their video when it may show nudity. Checked on this device only.
+  const theirVideoRef = useRef<HTMLVideoElement>(null);
+  const safety = useVideoSafety(theirVideoRef, remote, theirCameraOff || !theyRevealed); // the blur they send first needs no check
+  const theyAreHidden = safety.status === 'hidden';
+  // They are told, so an innocent mistake can be fixed.
+  const toldHidden = useRef(false);
+  useEffect(() => {
+    if (startedAt === null || toldHidden.current === theyAreHidden) return;
+    toldHidden.current = theyAreHidden;
+    session.send('call:safety', { hidden: theyAreHidden });
+  }, [theyAreHidden, startedAt, session]);
   const failed = cameraProblem !== null;
   /** With no camera yet, the button asks for it again; otherwise it switches it on and off. */
   const toggleCamera = async () => {
@@ -296,7 +312,8 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
   // Say why there is no camera: when the call opens, and again whenever they tap the button.
   const [cameraNote, setCameraNote] = useState(true);
   const connecting = startedAt === null;
-  const timeLeft = useCountdown(startedAt, session.callSeconds);
+  const { left: secondsLeft, text: timeLeft } = useCountdown(startedAt, session.callSeconds);
+  const lastSeconds = !connecting && secondsLeft <= 10;
   // Debates you both voted on, and the Breakup Certificate shown when you move on.
   const [debates, setDebates] = useState<Debate[]>([]);
   const [certOpen, setCertOpen] = useState(false);
@@ -321,12 +338,43 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
     [session],
   );
 
-  // A shared Feed post shows on the call for a few seconds.
-  useEffect(() => {
-    if (!sharing) return;
-    const id = window.setTimeout(() => setSharing(null), 5000);
-    return () => window.clearTimeout(id);
-  }, [sharing]);
+  // Memes dropped on this call (newest first), and the one on screen now.
+  const [shown, setShown] = useState<MemePanelProps['shown']>([]);
+  const [drop, setDrop] = useState<Drop | null>(null);
+  const nextId = useRef(0);
+  const { bubbles, react } = useReactions(session);
+  const land = (post: Drop['post'], mine: boolean) => {
+    if (!post.meme) return;
+    setShown((all) => [{ post, mine }, ...all.filter((x) => x.post.id !== post.id || x.mine !== mine)]);
+    setDrop({ id: nextId.current++, post, mine });
+    navigator.vibrate?.(mine ? 10 : [20, 40, 20]);
+  };
+  useEffect(() => session.on('call:share', ({ post }) => land(post, false)), [session]);
+  /** Sends it, and shows it here once the backend has passed it on. */
+  const sendMeme: MemePanelProps['onDrop'] = (what) =>
+    new Promise((resolve) => {
+      const ref = nextId.current++;
+      const finish = (problem: string | null) => {
+        window.clearTimeout(late);
+        off();
+        resolve(problem);
+      };
+      const late = window.setTimeout(() => finish(connecting ? 'Wait until you’re both here.' : 'That one didn’t get through. Try again.'), 5000);
+      const off = session.on('call:shared', (d) => {
+        if (d.ref !== ref) return;
+        if (d.error) return finish(d.error);
+        setPlayOpen(false); // phones: the sheet makes way for the meme
+        land(d.post, true);
+        finish(null);
+      });
+      session.send('call:share', 'post' in what ? { ref, postId: what.post.id, ...(session.callId === 'preview' ? { post: what.post } : {}) } : { ref, made: what.made });
+    });
+
+  // Funny filters
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterTray = filtersOpen && cameraOn && !failed && (
+    <FilterTray value={filter} status={filterStatus} onChange={setFilter} onClose={() => setFiltersOpen(false)} hiddenFromThem={!revealed} />
+  );
   const wide = useWide();
 
   // Phones: Playground drawer. Closed to start, so the first thing you see is the person.
@@ -379,11 +427,41 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
     </div>
   );
 
+  // You start blurred; this is how you show your face.
+  const revealCard = !revealed && !failed && cameraOn && stream && (
+    <div className="border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_82%,transparent)] p-3 text-left backdrop-blur-md">
+      <p className="text-[13px] leading-snug text-lux-ivory">They see you blurred.</p>
+      <button
+        type="button"
+        onClick={reveal}
+        className="mt-2 flex h-11 items-center gap-2 border border-lux-champagne bg-lux-champagne px-4 font-lux-label text-[12px] text-lux-onyx transition-colors duration-300 hover:bg-transparent hover:text-lux-champagne focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne"
+      >
+        <Eye size={16} strokeWidth={1.5} /> Reveal my face
+      </button>
+    </div>
+  );
+
+  const theirVideo = (
+    <RemoteVideo
+      videoRef={theirVideoRef}
+      stream={remote}
+      name={person.name}
+      connecting={connecting}
+      problem={problem}
+      cameraOff={theirCameraOff}
+      revealed={theyRevealed}
+      muted={muteAudio}
+      blurFaces={blurFaces}
+      safety={safety}
+      onReport={openReport}
+    />
+  );
+
   const playground = (
     <Playground
       partnerName={person.name}
       session={session}
-      onShare={(summary, mine) => setSharing({ id: nextId.current++, summary, mine })}
+      memes={{ shown, onDrop: sendMeme, onReact: react }}
       onDebate={(d) => setDebates((all) => [...all, d])}
     />
   );
@@ -398,6 +476,18 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
 
   const popups = (
     <>
+      {!keepOpen && !certOpen && (
+        <MemeStage
+          drop={drop}
+          partnerName={person.name}
+          callId={session.callId}
+          onReact={react}
+          onDone={() => setDrop(null)}
+          className={wide ? 'fixed left-6 top-[13vh] w-[calc((100vw-5.5rem)*0.375)]' : 'fixed inset-x-0 top-[15vh]'}
+        />
+      )}
+      <FloatingReactions bubbles={bubbles} />
+
       {/* PRD 6.2: Next or End first asks, privately, whether to keep in touch. */}
       <KeepInTouch
         open={keepOpen}
@@ -424,7 +514,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
         partner={person.name}
         seconds={callSec}
         debates={debates}
-        shares={nextId.current}
+        shares={shown.length}
         onNext={() => {
           setCertOpen(false);
           onSkip();
@@ -442,6 +532,16 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
           </button>
         </div>
       )}
+
+      {hiddenForThem && !failed && cameraOn && !keepOpen && !certOpen && (
+        <div role="alert" className="fixed left-1/2 top-24 z-40 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 border border-lux-champagne bg-lux-surface p-4 font-lux-body text-[14px] leading-relaxed text-lux-ivory shadow-2xl">
+          <ShieldAlert size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-lux-champagne" />
+          <span className="min-w-0 flex-1">
+            Your video is blurred for {person.name}. The safety check thinks it may show nudity. If that’s a mistake, put your face in the middle of the picture and it will clear by itself.
+          </span>
+        </div>
+      )}
+      {session.callId === 'preview' && <SafetyDevPanel safety={safety} />}
 
       <ReportDialog
         open={reportOpen}
@@ -474,8 +574,8 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
         {styles}
 
         {/* Match */}
-        <div ref={remoteRef} className="relative min-h-0 overflow-hidden border border-lux-line bg-lux-surface">
-          <RemoteVideo stream={remote} name={person.name} connecting={connecting} problem={problem} cameraOff={theirCameraOff} muted={muteAudio} style={faceStyle} />
+        <div ref={remoteRef} className="relative isolate min-h-0 overflow-hidden border border-lux-line bg-lux-surface">
+          {theirVideo}
           <div
             className="absolute inset-0"
             style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--lux-onyx) 35%, transparent), transparent 30%, transparent 55%, var(--lux-onyx) 100%)' }}
@@ -491,21 +591,6 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
             <div className="font-lux-display text-[2.4rem] italic leading-none text-lux-ivory">{person.name}</div>
             <div className="mt-3 font-lux-label text-[12px] text-lux-champagne">{person.tag}</div>
           </div>
-          {/* A Feed post you put on screen */}
-          {sharing && (
-            <div
-              key={sharing.id}
-              role="status"
-              className="absolute left-6 top-16 flex max-w-[calc(100%-3rem)] items-center gap-3 border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_75%,transparent)] px-3 py-2.5 text-xs backdrop-blur-md"
-              style={{ animation: 'brkLiveIn 450ms cubic-bezier(0.22,1,0.36,1) both', ['--from' as string]: 'translateY(-8px)' }}
-            >
-              <ScreenShare size={15} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
-              <span className="min-w-0">
-                <span className="block font-lux-label text-[12px] text-lux-champagne">{sharing.mine ? `You’re showing ${person.name}` : `${person.name} is showing you`}</span>
-                <span className="mt-0.5 block truncate text-lux-ivory">{sharing.summary}</span>
-              </span>
-            </div>
-          )}
         </div>
 
         {/* Playground, with the call controls floating under it */}
@@ -528,7 +613,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
                 showSelf(el, stream);
               }}
               className="h-full w-full object-cover"
-              style={{ transform: 'scaleX(-1)', ...faceStyle }}
+              style={{ transform: 'scaleX(-1)', ...selfStyle(14) }}
             />
           ) : (
             <div className="grid h-full w-full place-items-center">
@@ -544,17 +629,19 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
           <div className={`absolute left-6 top-6 ${chip}`}>
             You {muted && <MicOff size={13} strokeWidth={1.5} className="text-lux-garnet-light" />}
           </div>
+          {filterTray && <div className="absolute inset-x-6 bottom-28">{filterTray}</div>}
+          {revealCard && <div className={`absolute right-6 transition-[bottom] duration-500 ${filterTray ? 'bottom-64' : 'bottom-28 xl:bottom-6'}`}>{revealCard}</div>}
         </div>
 
-        {/* Controls: call time on the left, the three actions on the right */}
-        <div className="absolute bottom-6 left-1/2 z-10 w-[min(480px,calc(100vw-2rem))] -translate-x-1/2">
+        {/* Controls: call time on the left, the actions on the right */}
+        <div className="absolute bottom-6 left-1/2 z-10 w-[min(540px,calc(100vw-2rem))] -translate-x-1/2">
           <div
             className="flex w-full items-center justify-between gap-2 border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_82%,transparent)] p-2 shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
             style={enter(700, 'translateY(16px)')}
           >
             <div className="flex items-center gap-3 pl-3 pr-2" aria-label={`${timeLeft} left`} role="timer">
               <LiveMark size={8} />
-              <span className="font-lux-display text-[1.9rem] italic leading-none tabular-nums text-lux-ivory">{timeLeft}</span>
+              <span key={lastSeconds ? secondsLeft : 'calm'} className={`font-lux-display text-[1.9rem] italic leading-none tabular-nums ${lastSeconds ? 'lux-pop text-lux-garnet-light' : 'text-lux-ivory'}`}>{timeLeft}</span>
             </div>
             <div className="flex items-center gap-2">
               <SquareButton label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted((m) => !m)} active={muted}>
@@ -562,6 +649,9 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
               </SquareButton>
               <SquareButton label={cameraOn && !failed ? 'Turn camera off' : 'Turn camera on'} onClick={toggleCamera} active={!cameraOn || failed}>
                 {cameraOn && !failed ? <Video size={18} strokeWidth={1.5} /> : <VideoOff size={18} strokeWidth={1.5} />}
+              </SquareButton>
+              <SquareButton label="Funny filters" onClick={() => setFiltersOpen((o) => !o)} active={filter !== 'none'}>
+                <Smile size={18} strokeWidth={1.5} />
               </SquareButton>
               <SquareButton label="Report" onClick={openReport} active={reportOpen}>
                 <Flag size={18} strokeWidth={1.5} />
@@ -590,8 +680,8 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
 
       {/* Stage: their video fills it */}
       <div ref={stageRef} className="absolute inset-0">
-        <div ref={remoteRef} className="absolute inset-0 overflow-hidden bg-lux-surface">
-          <RemoteVideo stream={remote} name={person.name} connecting={connecting} problem={problem} cameraOff={theirCameraOff} muted={muteAudio} style={faceStyle} />
+        <div ref={remoteRef} className="absolute inset-0 isolate overflow-hidden bg-lux-surface">
+          {theirVideo}
           {/* Shade top and bottom so the name and controls read on any footage */}
           <div
             className="absolute inset-0"
@@ -608,34 +698,35 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
             <div className="flex items-center gap-2.5 font-lux-label text-[12px] text-lux-ivory">
               <LiveMark /> Live
               <span className="text-lux-taupe">·</span>
-              <span role="timer" aria-label={`${timeLeft} left`} className="tabular-nums text-lux-ivory">
+              <span key={lastSeconds ? secondsLeft : 'calm'} role="timer" aria-label={`${timeLeft} left`} className={`tabular-nums ${lastSeconds ? 'lux-pop text-[17px] text-lux-garnet-light' : 'text-lux-ivory'}`}>
                 {timeLeft}
               </span>
             </div>
             <div className="mt-2.5 truncate font-lux-display text-[2rem] italic leading-none text-lux-ivory sm:text-[2.6rem]">{person.name}</div>
             <div className="mt-2 truncate text-[13px] text-lux-champagne">{person.tag}</div>
           </div>
-          {protections}
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <button
+              type="button"
+              onClick={openReport}
+              aria-label="Report"
+              title="Report"
+              className="grid h-11 w-11 place-items-center rounded-full border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_45%,transparent)] text-lux-ivory backdrop-blur-md transition-colors hover:border-lux-champagne hover:text-lux-champagne focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne"
+            >
+              <Flag size={17} strokeWidth={1.5} />
+            </button>
+            {protections}
+          </div>
         </div>
 
-        {/* A Feed post you put on screen */}
-        {sharing && (
-          <div
-            key={sharing.id}
-            role="status"
-            className="absolute left-1/2 top-40 flex w-[min(360px,calc(100%-2.5rem))] -translate-x-1/2 items-center gap-3 border border-lux-line bg-[color-mix(in_srgb,var(--lux-onyx)_78%,transparent)] px-3.5 py-3 text-xs backdrop-blur-md sm:top-44"
-            style={{ animation: 'brkLiveIn 450ms cubic-bezier(0.22,1,0.36,1) both', ['--from' as string]: 'translate(-50%, -8px)' }}
-          >
-            <ScreenShare size={16} strokeWidth={1.5} className="shrink-0 text-lux-champagne" />
-            <span className="min-w-0">
-              <span className="block font-lux-label text-[11px] text-lux-champagne">{sharing.mine ? `You’re showing ${person.name}` : `${person.name} is showing you`}</span>
-              <span className="mt-0.5 block truncate text-[13px] text-lux-ivory">{sharing.summary}</span>
-            </span>
-          </div>
-        )}
 
         {/* You: a small floating tile. Drag it to any corner, like on a phone call. */}
-        <SelfTile stream={stream} failed={failed} cameraOn={cameraOn} muted={muted} faceStyle={faceStyle} boundsRef={stageRef} style={enter(250, 'translateY(16px)')} />
+        <SelfTile stream={stream} failed={failed} cameraOn={cameraOn} muted={muted} faceStyle={selfStyle(5)} boundsRef={stageRef} lift={filterTray ? 156 : 0} style={enter(250, 'translateY(16px)')} />
+
+        {revealCard && (
+          <div className={`absolute left-4 max-w-[calc(100%-10rem)] transition-[bottom] duration-500 sm:left-7 ${filterTray ? 'bottom-[16.75rem] sm:bottom-[18.75rem]' : 'bottom-28 sm:bottom-36'}`}>{revealCard}</div>
+        )}
+        {filterTray && <div className="absolute inset-x-4 bottom-28 z-10 sm:inset-x-7 sm:bottom-36">{filterTray}</div>}
 
         {/* Controls: a row of round buttons, bottom centre */}
         <div className="absolute inset-x-0 bottom-0 flex justify-center px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8" style={enter(600, 'translateY(16px)')}>
@@ -645,6 +736,9 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
             </RoundButton>
             <RoundButton label={cameraOn && !failed ? 'Turn camera off' : 'Turn camera on'} onClick={toggleCamera} active={!cameraOn || failed}>
               {cameraOn && !failed ? <Video size={20} strokeWidth={1.5} /> : <VideoOff size={20} strokeWidth={1.5} />}
+            </RoundButton>
+            <RoundButton label="Funny filters" onClick={() => setFiltersOpen((o) => !o)} active={filter !== 'none'}>
+              <Smile size={20} strokeWidth={1.5} />
             </RoundButton>
             <button
               type="button"
@@ -659,9 +753,6 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
               <Sparkles size={18} strokeWidth={1.5} />
               <span className="hidden sm:inline">Playground</span>
             </button>
-            <RoundButton label="Report" onClick={openReport} active={reportOpen}>
-              <Flag size={19} strokeWidth={1.5} />
-            </RoundButton>
             <button
               type="button"
               onClick={() => endCall('end')}

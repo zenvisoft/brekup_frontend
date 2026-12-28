@@ -11,6 +11,7 @@ const IS_DEV = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).e
 const STEPS: { id: OnboardingStep; label: string }[] = [
   { id: 'splash', label: 'S1 Splash' },
   { id: 'get-started', label: 'Step 1 Get started (S2–S4)' },
+  { id: 'sign-in', label: 'Sign in (members)' },
   { id: 'basic-profile', label: 'S5 Basic profile' },
   { id: 'selfie-liveness', label: 'S6 Selfie + liveness' },
   { id: 'link-public-profile', label: 'S7 Public profile' },

@@ -1,44 +1,106 @@
-/** The match's video, with their sound. Blurred until their first frame; initials when they have no camera. */
-import React, { useEffect, useRef, useState } from 'react';
+/**
+ * The match's video, with their sound. Initials when they have no camera; blurred while the safety check
+ * is not happy with it (see safety/), with a note on why.
+ */
+import React, { useEffect, useState } from 'react';
+import { EyeOff, ShieldAlert } from 'lucide-react';
+import type { SafetyStatus } from './safety/useVideoSafety';
 
 const initials = (name: string) => name.split(' ').map((w) => w[0]).slice(0, 2).join('');
 
+export const REVEAL_MS = 1600;
+const SOFT_BLUR = 'blur(14px)';
+
+const NOTE_BUTTON =
+  'h-11 border px-5 font-lux-label text-[12px] transition-colors duration-300 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne';
+
 export const RemoteVideo: React.FC<{
+  videoRef: React.RefObject<HTMLVideoElement>;
   stream: MediaStream | null;
   name: string;
   connecting: boolean;
   problem?: string | null;
   cameraOff: boolean;
+  /** They tapped "Reveal my face". Until then only a blur arrives. */
+  revealed: boolean;
   muted: boolean;
-  style?: React.CSSProperties;
-}> = ({ stream, name, connecting, problem, cameraOff, muted, style }) => {
-  const ref = useRef<HTMLVideoElement>(null);
+  /** You blurred it yourself (reporting). */
+  blurFaces: boolean;
+  safety: { status: SafetyStatus; blurred: boolean; showAnyway: () => void };
+  onReport: () => void;
+}> = ({ videoRef, stream, name, connecting, problem, cameraOff, revealed, muted, blurFaces, safety, onReport }) => {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const el = ref.current;
+    const el = videoRef.current;
     if (!el || !stream) return;
     el.srcObject = stream;
     el.play().catch(() => {});
-  }, [stream]);
+  }, [stream, videoRef]);
+
+  const covered = !visible || cameraOff;
+  const { status } = safety;
+  // Heavy: something may be wrong with the picture, or you are reporting it. Soft: waiting for them to reveal,
+  // and on until the first check is done, so the reveal is one smooth move from soft to sharp.
+  const heavy = !visible || blurFaces || (revealed && safety.blurred && status !== 'checking');
+  const soft = !revealed || safety.blurred;
 
   return (
     <>
       <video
-        ref={ref}
+        ref={videoRef}
         autoPlay
         playsInline
         muted={muted}
         aria-label={`${name}'s video`}
+        data-safety={status}
         onResize={(e) => setVisible(e.currentTarget.videoWidth > 0)}
         onPlaying={(e) => setVisible(e.currentTarget.videoWidth > 0)}
         className="h-full w-full object-cover"
-        style={{ filter: visible ? undefined : 'blur(28px)', transition: 'filter 900ms ease', ...(style?.filter ? style : {}) }}
+        // Blurs at once, clears gently. Scaled up so the edge of the blur stays out of view.
+        style={
+          heavy
+            ? { filter: 'blur(48px) saturate(0.7)', transform: 'scale(1.2)' }
+            : soft
+              ? { filter: SOFT_BLUR, transform: 'scale(1.08)' }
+              : { filter: 'blur(0px)', transform: 'scale(1)', transition: `filter ${REVEAL_MS}ms cubic-bezier(0.4,0,0.2,1), transform ${REVEAL_MS}ms cubic-bezier(0.4,0,0.2,1)` }
+        }
       />
-      {(!visible || cameraOff) && (
+      {covered && (
         <div className="absolute inset-0 grid place-items-center bg-lux-oxblood">
           <div className="flex flex-col items-center gap-5 text-center">
             <span className="font-lux-display text-6xl italic text-lux-champagne">{initials(name)}</span>
             <span className="font-lux-label text-[12px] text-lux-taupe">{problem ?? (cameraOff ? 'Camera off' : connecting ? 'Connecting…' : 'No video from them yet')}</span>
+          </div>
+        </div>
+      )}
+      {!covered && (!revealed || status === 'checking') && (
+        <div
+          role="status"
+          className="absolute left-5 top-32 z-[1] flex items-center gap-2 border border-lux-line-soft bg-[color-mix(in_srgb,var(--lux-onyx)_60%,transparent)] px-3 py-1.5 font-lux-label text-[12px] text-lux-ivory backdrop-blur-md sm:left-7 sm:top-40 lg:left-auto lg:right-6 lg:top-6"
+        >
+          <EyeOff size={13} strokeWidth={1.5} className="text-lux-champagne" /> {revealed ? 'Revealing' : 'Not revealed yet'}
+        </div>
+      )}
+      {!covered && revealed && safety.blurred && status !== 'checking' && (
+        <div
+          role="status"
+          className="absolute inset-0 z-[1] grid place-items-center bg-[color-mix(in_srgb,var(--lux-onyx)_60%,transparent)] px-6 text-center"
+        >
+          <div className="flex max-w-[19rem] flex-col items-center">
+            <ShieldAlert size={26} strokeWidth={1.25} className="text-lux-champagne" />
+            <div className="mt-3 font-lux-display text-[1.6rem] italic leading-tight text-lux-ivory">{status === 'hidden' ? 'Hidden for your safety' : 'Video not checked'}</div>
+            <p className="mt-2 text-[14px] leading-relaxed text-lux-ivory">
+              {status === 'hidden'
+                ? 'This may be nudity. The video comes back by itself once it looks fine.'
+                : 'The safety check doesn’t work on this device, so nudity can’t be blurred for you.'}
+            </p>
+            <button
+              type="button"
+              onClick={status === 'hidden' ? onReport : safety.showAnyway}
+              className={`${NOTE_BUTTON} mt-4 border-lux-champagne bg-lux-champagne text-lux-onyx hover:bg-transparent hover:text-lux-champagne`}
+            >
+              {status === 'hidden' ? 'Report' : 'Show video'}
+            </button>
           </div>
         </div>
       )}

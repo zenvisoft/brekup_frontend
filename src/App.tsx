@@ -128,7 +128,7 @@ function Screens() {
     alias: 'Electric Kiwi #519',
     vibeZone: 'Chaotic Energy',
     language: 'English',
-    sessionWatermark: 'BREKUP · SESSION #8942 · NO CAPTURE',
+    sessionWatermark: 'BREKUP.COM · SESSION #8942 · NO CAPTURE',
   });
 
   // 5-Second Silent Keep in Touch State
@@ -359,7 +359,10 @@ function Screens() {
         <OnboardingFlow
           key={me?.id ?? me?.status ?? 'signed-out'} // signing in to an account reopens the flow on its current status
           resume={me && resumeAt ? { status: resumeAt, displayName: me.displayName } : undefined}
-          onComplete={async () => void (await refresh())}
+          onComplete={async (next) => {
+            await refresh();
+            setActiveView(next === 'match' ? 'call' : 'home');
+          }}
           onSignIn={async () => void (await refresh().catch((e) => showToast(messageOf(e))))}
           onOpenLink={(link) => {
             // TODO: Terms / Privacy / Guidelines / Support pages are not designed yet.
@@ -387,7 +390,7 @@ function Screens() {
     return (
       <>
         <GlobalEditorialStyles />
-        <AppShell current={activeView} onNavigate={setActiveView} displayName={me.displayName} onSignOut={handleSignOut} bleed={activeView === 'home'}>
+        <AppShell current={activeView} onNavigate={setActiveView} displayName={me.displayName} avatarUrl={me.picture ?? undefined} onSignOut={handleSignOut} bleed={activeView === 'home'}>
           {activeView === 'home' && (
             <HomePage
               displayName={me.displayName}

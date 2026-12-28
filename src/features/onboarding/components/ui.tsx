@@ -41,7 +41,7 @@ export const StepHeader: React.FC<{
         </button>
       ) : (
         // On desktop the logo lives in the hero panel.
-        <span className="font-display text-sm font-extrabold tracking-tight lg:invisible">brekup</span>
+        <span className="font-display text-sm font-extrabold tracking-tight lg:invisible">brekup.com</span>
       )}
       {step && totalSteps ? (
         <span className="font-mono text-xs text-brk-text-smoke">

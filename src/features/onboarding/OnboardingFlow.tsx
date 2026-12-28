@@ -11,6 +11,7 @@ import type {
   QueueStats,
   BlockReason,
   DateOfBirth,
+  IdentityCheckResult,
   InviteCodeError,
   NotifyPreferences,
   OnboardingDraft,
@@ -26,6 +27,8 @@ import { HeroPanel } from './components/HeroPanel';
 import { DevScenarioPanel } from './components/DevScenarioPanel';
 import { SplashScreen } from './screens/SplashScreen';
 import { GetStartedScreen, GetStartedLoading, GetStartedPhase } from './screens/GetStartedScreen';
+import { OtpScreen } from './screens/OtpScreen';
+import { SignInScreen } from './screens/SignInScreen';
 import { BasicProfileScreen, INTERESTS_MAX } from './screens/BasicProfileScreen';
 import { SelfieLivenessScreen, LivenessPhase } from './screens/SelfieLivenessScreen';
 import { LinkPublicProfileScreen } from './screens/LinkPublicProfileScreen';
@@ -45,8 +48,8 @@ export type ExternalLink = 'terms' | 'privacy' | 'guidelines' | 'support';
 export interface OnboardingFlowProps {
   /** Someone already signed in: open on their current screen instead of the splash. */
   resume?: { status: ApplicationStatus | 'blocked'; displayName: string };
-  /** Welcome (S11) finished → Home. */
-  onComplete: () => void | Promise<void>;
+  /** Welcome (S11) finished → straight into matching, or Home to pick a vibe first. */
+  onComplete: (next: 'match' | 'home') => void | Promise<void>;
   /** Existing member proved who they are: load their account. */
   onSignIn: () => void | Promise<void>;
   onOpenLink: (link: ExternalLink) => void;
@@ -74,20 +77,31 @@ const EMPTY_DRAFT: OnboardingDraft = {
   selfieCaptured: false,
 };
 
+const POLL_MS = 5000;
+/** Screens where someone waits for us, and the status that keeps them there. */
+const WAITING: Partial<Record<OnboardingStep, ApplicationStatus['state']>> = {
+  'under-review': 'in-review',
+  'human-review': 'human-review',
+  waitlist: 'waitlisted',
+};
+
 const LIVENESS_CHALLENGES = ['Look straight at the camera', 'Turn your head left', 'Now turn right', 'Blink twice'];
 
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComplete, onSignIn, onOpenLink }) => {
   /* ── Navigation ─────────────────────────────────────────────── */
   const [step, setStep] = useState<OnboardingStep>('splash');
   const [history, setHistory] = useState<OnboardingStep[]>([]);
+  const [forward, setForward] = useState(true); // which side the next screen slides in from
 
   const go = useCallback((next: OnboardingStep, opts: { replace?: boolean; resetHistory?: boolean } = {}) => {
     setHistory((h) => (opts.resetHistory ? [] : opts.replace ? h : [...h, step]));
+    setForward(true);
     setStep(next);
     window.scrollTo({ top: 0 });
   }, [step]);
 
   const back = useCallback(() => {
+    setForward(false);
     setHistory((h) => {
       const prev = h[h.length - 1];
       if (prev) setStep(prev);
@@ -146,9 +160,20 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
     return false;
   };
 
+  /** Over to signing in, or from there to applying. Starts clean, without errors from the other screen. */
+  const openSignIn = () => {
+    setSigningIn(true);
+    setNoAccount(false);
+    setGsPhase('details');
+    setGsError(null);
+    go('sign-in', { replace: step === 'get-started' });
+  };
   const startApplication = () => {
     setSigningIn(false);
-    go('get-started');
+    setNoAccount(false);
+    setGsPhase('details');
+    setGsError(null);
+    go('get-started', { replace: step === 'sign-in' });
     // Came via invite link → validate the pre-filled code straight away.
     if (inviteFromLink && !inviteAccepted) validateInvite();
   };
@@ -160,6 +185,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   const [existingFromSplash, setExistingFromSplash] = useState(false);
   // Came from "Already a member? Sign in": skip the "you've got an account" screen after the code.
   const [signingIn, setSigningIn] = useState(false);
+  const [noAccount, setNoAccount] = useState(false);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -167,10 +193,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
     return () => clearTimeout(t);
   }, [resendIn]);
 
-  const handleIdentityResult = (result: 'new' | 'existing-member' | 'banned-device') => {
+  const handleIdentityResult = (result: IdentityCheckResult) => {
     // Going Back to step 1 later should show the form, not the code entry.
     setGsPhase('details');
-    if (result === 'new') go('basic-profile');
+    if (result === 'no-account') setNoAccount(true);
+    else if (result === 'new') go('basic-profile');
     else if (result === 'existing-member' && signingIn) onSignIn();
     else if (result === 'existing-member') {
       setExistingFromSplash(false);
@@ -210,8 +237,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   const continueWith = async (method: 'phone' | 'google' | 'apple') => {
     setGsLoading(method === 'phone' ? 'send-otp' : method);
     setGsError(null);
+    setNoAccount(false);
     try {
-      if (!(await validateInvite())) return;
+      if (!signingIn && !(await validateInvite())) return;
 
       if (method === 'phone') {
         const { resendAfterSeconds } = await api.sendPhoneOtp(draft.phone);
@@ -223,12 +251,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
 
       const code = method === 'google' ? await askGoogle() : undefined;
       if (code === null) return; // they closed Google's window
-      const res = await api.verifyIdentity(method, { code }, consents);
+      const res = await api.verifyIdentity(method, { code, signIn: signingIn }, consents);
       patch({ identityMethod: method });
       if (res.ok === false) return;
       // Fill in what Google told us, without overwriting a name they already typed.
       const { google } = res;
-      if (google) setDraft((d) => ({ ...d, displayName: d.displayName || google.name, email: google.email ?? undefined }));
+      if (google) setDraft((d) => ({ ...d, displayName: d.displayName || google.name, email: google.email ?? undefined, picture: google.picture ?? undefined }));
       // Existing members and banned devices don't need an age check.
       if (res.result !== 'new') return handleIdentityResult(res.result);
       await ageCheckThenContinue(res.dob);
@@ -240,7 +268,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   };
 
   useEffect(() => {
-    if (step === 'get-started') prepareGoogle().catch(() => {}); // any problem is shown when they click
+    if (step === 'get-started' || step === 'sign-in') prepareGoogle().catch(() => {}); // any problem is shown when they click
   }, [step]);
 
   const resendOtp = async () => {
@@ -259,7 +287,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
     setGsError(null);
     let res;
     try {
-      res = await api.verifyIdentity('phone', { phone: draft.phone, otp: otp.join('') }, consents);
+      res = await api.verifyIdentity('phone', { phone: draft.phone, otp: otp.join(''), signIn: signingIn }, consents);
     } catch (e) {
       setGsError(messageOf(e));
       return;
@@ -366,7 +394,38 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // While in a review queue, the user taps "Check my status" to fetch the scoring engine decision.
+  // Waiting for a decision: ask every few seconds, so approval opens the door without a reload or a tap.
+  const waiting = WAITING[step];
+  useEffect(() => {
+    if (!waiting) return;
+    let stopped = false;
+    let timer = 0;
+    const check = async () => {
+      window.clearTimeout(timer);
+      try {
+        const s = await api.getApplicationStatus();
+        if (stopped) return;
+        if (s.state !== waiting) return routeStatus(s);
+        // Same place, fresh numbers. The page doesn't move.
+        if (s.state === 'in-review') setQueueStats(s.stats ?? null);
+        if (s.state === 'waitlisted') setWaitlist({ position: s.position, total: s.total });
+      } catch {
+        /* offline for a moment: ask again */
+      }
+      if (!stopped) timer = window.setTimeout(check, POLL_MS);
+    };
+    const onShow = () => !document.hidden && check(); // browsers slow timers down in hidden tabs
+    timer = window.setTimeout(check, POLL_MS);
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
+
+  // While in a review queue, the user can also tap "Check my status" to fetch the scoring engine decision.
   const [checkingStatus, setCheckingStatus] = useState(false);
   const checkStatus = async () => {
     setCheckingStatus(true);
@@ -418,18 +477,55 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
         return (
           <SplashScreen
             onGetStarted={startApplication}
-            onSignIn={() => {
-              setSigningIn(true);
-              go('get-started');
-            }}
+            onSignIn={openSignIn}
           />
         );
 
+      case 'sign-in':
       case 'get-started':
+        if (gsPhase === 'otp')
+          return (
+            <OtpScreen
+              {...(step === 'get-started' ? progress : {})}
+              phone={draft.phone}
+              otp={otp}
+              onOtpChange={(o) => {
+                setOtp(o);
+                setGsError(null);
+              }}
+              onVerify={verifyOtp}
+              onResend={resendOtp}
+              onEditPhone={() => {
+                setGsPhase('details');
+                setGsError(null);
+              }}
+              resendInSeconds={resendIn}
+              verifying={gsLoading === 'verify-otp'}
+              error={gsError}
+            />
+          );
+        if (step === 'sign-in')
+          return (
+            <SignInScreen
+              onBack={back}
+              onGoogle={() => continueWith('google')}
+              phone={draft.phone}
+              onPhoneChange={(v) => {
+                patch({ phone: v });
+                setGsError(null);
+                setNoAccount(false);
+              }}
+              onSendCode={() => continueWith('phone')}
+              loading={gsLoading}
+              error={gsError}
+              noAccount={noAccount}
+              onApply={startApplication}
+            />
+          );
         return (
           <GetStartedScreen
             {...progress}
-            phase={gsPhase}
+            onSignIn={openSignIn}
             onBack={back}
             inviteCode={draft.inviteCode}
             onInviteCodeChange={(c) => {
@@ -454,18 +550,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
             }}
             onSendCode={() => continueWith('phone')}
             onProvider={(m) => continueWith(m)}
-            otp={otp}
-            onOtpChange={(o) => {
-              setOtp(o);
-              setGsError(null);
-            }}
-            onVerifyOtp={verifyOtp}
-            onResendOtp={resendOtp}
-            onEditPhone={() => {
-              setGsPhase('details');
-              setGsError(null);
-            }}
-            resendInSeconds={resendIn}
             loading={gsLoading}
             error={gsError}
           />
@@ -476,6 +560,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
           <BasicProfileScreen
             {...progress}
             displayName={draft.displayName}
+            picture={draft.picture}
             onDisplayNameChange={(v) => patch({ displayName: v })}
             languages={draft.languages}
             onToggleLanguage={(l) => patch({ languages: toggle(draft.languages, l) })}
@@ -614,11 +699,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
           <WelcomeScreen
             displayName={draft.displayName}
             finishing={finishing}
-            onContinue={async () => {
+            onContinue={async (next) => {
               setFinishing(true);
               try {
                 await api.completeOnboarding();
-                await onComplete();
+                await onComplete(next);
               } finally {
                 setFinishing(false);
               }
@@ -654,7 +739,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
               setFinishing(true);
               try {
                 await api.completeOnboarding();
-                await onComplete();
+                await onComplete('home');
               } finally {
                 setFinishing(false);
               }
@@ -667,7 +752,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   return (
     <OnboardingShell hero={<HeroPanel step={step} />}>
       {/* key forces a fresh mount per step so focus and scroll reset */}
-      <div key={step} className="flex flex-1 flex-col animate-[brkFadeIn_220ms_ease-out]">
+      <div key={`${step}-${gsPhase}`} className="lux-step flex flex-1 flex-col" style={{ ['--lux-from' as string]: forward ? '40px' : '-40px' }}>
         {screen}
       </div>
       <style>{`@keyframes brkFadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -677,7 +762,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
         onJump={(s) => {
           if (s === 'waitlist' && !waitlist.total) setWaitlist({ position: 1284, total: 5210 });
           if (s === 'basic-profile' || s === 'review-submit') {
-            if (!draft.displayName) patch({ displayName: 'Riya', languages: ['English', 'Hindi'], interests: ['Hot takes', 'Music', 'Memes'] });
+            if (!draft.displayName) patch({ displayName: 'Riya Sharma', languages: ['English', 'Hindi'], interests: ['Hot takes', 'Music', 'Memes'] });
           }
           go(s, { resetHistory: true });
         }}

@@ -91,7 +91,7 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
           <Eyebrow>
             <ShieldCheck size={13} strokeWidth={1.5} /> Private to you
           </Eyebrow>
-          <h2 id={titleId} className="mt-3 font-lux-display text-[2rem] uppercase leading-none tracking-[-0.035em]">
+          <h2 id={titleId} className="mt-3 lux-heading">
             Safety <Accent>first</Accent>
           </h2>
         </div>

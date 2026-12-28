@@ -6,13 +6,14 @@ export interface AgoraPass {
   token: string;
 }
 
-/** Returns how to leave the call, and how to send a camera that was only allowed later. */
+/** Returns how to leave the call, and how to send another video (revealed, or a camera allowed later). */
 export const joinAgora = (pass: AgoraPass, media: MediaStream | null, onRemote: (s: MediaStream) => void, onProblem: (stuck: boolean) => void) => {
   let left = false;
   // The SDK keeps retrying quietly, so say something if it takes too long.
   const slow = window.setTimeout(() => onProblem(true), 10_000);
   let leave: () => Promise<unknown> = async () => {};
-  let sendVideo: ((t: MediaStreamTrack) => Promise<unknown>) | null = null;
+  let wanted = media?.getVideoTracks()[0] ?? null;
+  let sync: () => Promise<unknown> = async () => {}; // sends `wanted`, once connected
 
   (async () => {
     // Loaded only when a call starts: the SDK is big.
@@ -43,17 +44,23 @@ export const joinAgora = (pass: AgoraPass, media: MediaStream | null, onRemote: 
     if (left) return void client.leave();
     window.clearTimeout(slow);
     onProblem(false);
-    const video = media?.getVideoTracks()[0];
+    const first = wanted;
+    let video = first && AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: first });
+    let sending = first;
     const audio = media?.getAudioTracks()[0];
     const mine = [
-      ...(video ? [AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: video })] : []),
+      ...(video ? [video] : []),
       ...(audio ? [AgoraRTC.createCustomAudioTrack({ mediaStreamTrack: audio })] : []),
     ];
     if (mine.length) await client.publish(mine);
-    sendVideo = (t) => client.publish(AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: t }));
-    // Allowed while we were still connecting.
-    const late = media?.getVideoTracks()[0];
-    if (late && late !== video) await sendVideo(late);
+    sync = async () => {
+      if (left || !wanted || wanted === sending) return;
+      sending = wanted;
+      if (video) return video.replaceTrack(wanted, false);
+      video = AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: wanted });
+      await client.publish(video);
+    };
+    await sync(); // changed while we were still connecting
   })().catch((e) => {
     if (left) return;
     console.error('Agora could not connect:', e);
@@ -67,6 +74,9 @@ export const joinAgora = (pass: AgoraPass, media: MediaStream | null, onRemote: 
       window.clearTimeout(slow);
       leave().catch(() => {});
     },
-    addVideo: (t: MediaStreamTrack) => sendVideo?.(t),
+    setVideo: (t: MediaStreamTrack) => {
+      wanted = t;
+      sync().catch((e) => console.error('Agora: could not send the video', e));
+    },
   };
 };

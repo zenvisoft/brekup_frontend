@@ -72,7 +72,7 @@ export const LinkPublicProfileScreen: React.FC<LinkPublicProfileScreenProps> = (
               />
             </Field>
             <Checkbox id="public-consent" checked={consent} onChange={onConsentChange}>
-              I consent to Brekup viewing this public profile only to verify my application. Nothing is posted and it's
+              I consent to Brekup.com viewing this public profile only to verify my application. Nothing is posted and it's
               never shared.
             </Checkbox>
           </>

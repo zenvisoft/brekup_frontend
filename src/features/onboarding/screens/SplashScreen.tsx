@@ -40,7 +40,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onGetStarted, onSign
 
       <div className="mt-auto flex flex-col pt-[34dvh]">
         <Eyebrow>Members only</Eyebrow>
-        <h1 className="mt-5 font-lux-display text-[2.9rem] uppercase leading-[0.94] tracking-[-0.04em]">
+        <h1 className="mt-5 lux-title">
           Three minutes. One <Accent>stranger</Accent>. Zero small talk.
         </h1>
         <p className="mt-5 max-w-xs text-[15px] leading-relaxed text-lux-taupe">
@@ -52,7 +52,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onGetStarted, onSign
     {/* ── Desktop: the right-hand "join" panel ── */}
     <div className="hidden lg:flex lg:flex-col">
       <Eyebrow>By application</Eyebrow>
-      <h1 className="mt-5 font-lux-display text-[3rem] uppercase leading-[0.95] tracking-[-0.04em]">
+      <h1 className="mt-5 lux-heading">
         Apply to <Accent>join</Accent>.
       </h1>
       <p className="mt-5 text-[15px] leading-relaxed text-lux-taupe">
@@ -74,7 +74,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onGetStarted, onSign
 
     <div className="relative">
       <BottomActions>
-        <Button onClick={onGetStarted}>Apply now</Button>
+        <Button onClick={onGetStarted} className="lux-pulse">Apply now</Button>
         <p className="text-center text-sm text-lux-taupe">
           Already a member? <TextLink onClick={onSignIn}>Sign in</TextLink>
         </p>

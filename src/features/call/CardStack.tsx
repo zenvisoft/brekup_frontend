@@ -10,7 +10,7 @@
 import React from 'react';
 
 export interface Person {
-  /** Anonymous handle. */
+  /** Username. */
   name: string;
   tag: string;
 }

@@ -5,6 +5,7 @@
  * Links are real <a href> elements (open-in-new-tab works); plain clicks are handled in-app.
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { Avatar } from '../../components/common/Avatar';
 import { ArrowUpRight, LogOut, X } from 'lucide-react';
 
 export type AppPage = 'home' | 'vault' | 'rolodex' | 'profile';
@@ -35,15 +36,6 @@ const LINKS: { page: AppPage; label: string; note: string }[] = [
 
 // TODO: wire these once the pages exist.
 const SMALL_LINKS = ['House rules', 'Privacy', 'Help'];
-
-const initialsOf = (name?: string) =>
-  (name ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('') || 'Y';
 
 const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
@@ -87,7 +79,6 @@ export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName
     onNavigate(page);
   };
 
-  const firstName = displayName?.trim().split(/\s+/)[0];
   const focus = 'focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-lux-champagne';
 
   return (
@@ -97,8 +88,8 @@ export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName
         style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--lux-onyx) 85%, transparent), transparent)' }}
       >
         <nav aria-label="Main" className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-5 sm:px-8 sm:py-7">
-          <a href={PAGE_PATHS.home} onClick={go('home')} aria-label="Brekup home" className={`shrink-0 ${focus}`}>
-            <img src="/onboarding/Logo.png" alt="Brekup" className="h-7 w-auto sm:h-8" />
+          <a href={PAGE_PATHS.home} onClick={go('home')} aria-label="Brekup.com home" className={`shrink-0 ${focus}`}>
+            <img src="/onboarding/Logo-com.png" alt="Brekup.com" className="h-7 w-auto sm:h-8" />
           </a>
 
           <button
@@ -110,6 +101,9 @@ export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName
             aria-label="Open menu"
             className={`group flex h-11 items-center gap-3 pl-3 text-lux-ivory transition-colors duration-300 hover:text-lux-champagne ${focus}`}
           >
+            <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border border-lux-champagne bg-lux-oxblood">
+              <Avatar src={avatarUrl} name={displayName} className="text-[13px]" />
+            </span>
             <span className="hidden font-lux-label text-[12px] sm:inline">Menu</span>
             <span aria-hidden="true" className="flex w-7 flex-col items-end gap-[7px]">
               <span className="h-px w-7 bg-current" />
@@ -135,8 +129,8 @@ export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-8 sm:px-8">
           {/* Top bar, mirroring the header */}
           <div className="flex items-center justify-between py-5 sm:py-7">
-            <a href={PAGE_PATHS.home} onClick={go('home')} aria-label="Brekup home" tabIndex={open ? 0 : -1} className={`shrink-0 ${focus}`}>
-              <img src="/onboarding/Logo.png" alt="Brekup" className="h-7 w-auto sm:h-8" />
+            <a href={PAGE_PATHS.home} onClick={go('home')} aria-label="Brekup.com home" tabIndex={open ? 0 : -1} className={`shrink-0 ${focus}`}>
+              <img src="/onboarding/Logo-com.png" alt="Brekup.com" className="h-7 w-auto sm:h-8" />
             </a>
             <button
               ref={closeRef}
@@ -157,15 +151,11 @@ export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName
             style={{ transitionTimingFunction: EASE, opacity: open ? 1 : 0, transform: open ? 'none' : 'translateY(10px)' }}
           >
             <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-lux-champagne bg-lux-oxblood">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="font-lux-display text-[19px] italic text-lux-champagne">{initialsOf(displayName)}</span>
-              )}
+              <Avatar src={avatarUrl} name={displayName} className="text-[19px]" />
             </span>
             <div className="min-w-0">
               <div className="font-lux-label text-[11px] text-lux-taupe">Signed in</div>
-              <div className="truncate font-lux-display text-[1.3rem] italic text-lux-ivory">{firstName || 'Member'}</div>
+              <div className="truncate font-lux-display text-[1.3rem] italic text-lux-ivory">{displayName || 'Member'}</div>
             </div>
           </div>
 
@@ -196,7 +186,7 @@ export const TopNav: React.FC<TopNavProps> = ({ current, onNavigate, displayName
                     </span>
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`block font-lux-display text-[2.1rem] uppercase leading-none tracking-[-0.03em] transition-colors duration-300 sm:text-[3.4rem] ${
+                        className={`block lux-heading transition-colors duration-300 sm:text-[3.4rem] ${
                           active ? 'text-lux-champagne' : 'text-lux-ivory group-hover:text-lux-champagne'
                         }`}
                       >

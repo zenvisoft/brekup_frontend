@@ -1,6 +1,6 @@
 /** Meme Vault: posts stolen on a call. Kept on the server only, never on the device (PRD 5.5). */
 import { http } from '../../services/api';
-import type { Post } from '../call/Feed';
+import type { Post } from '../call/posts';
 
 /** Base Vault capacity for free members (PRD 7: expansions are paid). The server enforces it. */
 export const VAULT_CAPACITY = 50;

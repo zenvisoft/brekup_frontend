@@ -12,6 +12,8 @@
  * Luxury theme, same family as Profile and the Vault.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MemeCard } from '../call/memes/MemeCard';
+import type { Meme } from '../call/memes/types';
 import {
   ArrowDownAZ,
   ArrowLeft,
@@ -44,7 +46,7 @@ const QUIET_AFTER = 14;
 const MIN = 60_000;
 const DAY = 86_400_000;
 
-type Drop = { id: string; from: 'me' | 'them'; kind: 'note' | 'meme'; text: string; media?: string; at: number };
+type Drop = { id: string; from: 'me' | 'them'; kind: 'note' | 'meme'; text: string; media?: string; meme?: Meme; at: number };
 type Friend = {
   id: string;
   handle: string;
@@ -81,7 +83,7 @@ const initials = (handle: string) => handle.split(' ').map((w) => w[0]).slice(0,
 const letterOf = (handle: string) => handle[0].toUpperCase();
 
 /**
- * Catches handles, links, emails and phone numbers. Brekup never lets contact details change hands (D6).
+ * Catches handles, links, emails and phone numbers. Brekup.com never lets contact details change hands (D6).
  * The server runs the check that counts; this is only a friendly early warning.
  */
 const leaksContact = (s: string) =>
@@ -217,7 +219,7 @@ export const RolodexPage: React.FC<RolodexPageProps> = ({ onNavigate }) => {
             <Eyebrow>
               <Lock size={12} strokeWidth={1.5} /> Protected screen · no screenshots
             </Eyebrow>
-            <h1 className="mt-4 font-lux-display text-[2.2rem] uppercase leading-[0.95] tracking-[-0.04em] sm:text-[2.8rem]">
+            <h1 className="mt-5 lux-title">
               The Rolodex. <Accent>Ghost-free friends.</Accent>
             </h1>
           </div>
@@ -396,7 +398,7 @@ const Thread: React.FC<{
 
   // Memes you can send: the ones in your Vault.
   useEffect(() => {
-    if (tray) fetchVault().then((v) => setMemes(v.filter((m) => m.media).slice(0, 8))).catch((e) => setError(messageOf(e)));
+    if (tray) fetchVault().then((v) => setMemes(v.filter((m) => m.media || m.meme).slice(0, 8))).catch((e) => setError(messageOf(e)));
   }, [tray]);
 
   /** The backend checks notes before they are delivered (PRD 5.3). */
@@ -521,6 +523,12 @@ const Thread: React.FC<{
             return (
               <li key={d.id} className={`lux-drop flex flex-col ${mine ? 'items-end' : 'items-start'}`} style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}>
                 <div className={`max-w-[78%] border p-3 ${mine ? 'border-lux-line bg-lux-oxblood' : 'border-lux-line-soft bg-lux-surface'}`}>
+                  {d.meme && (
+                    <div className="relative mb-2.5 w-[min(15rem,56vw)]">
+                      <MemeCard meme={d.meme} />
+                      <Watermark />
+                    </div>
+                  )}
                   {d.kind === 'meme' && d.media && (
                     <div className="relative mb-2.5 overflow-hidden">
                       <img src={d.media} alt="" className="max-h-52 w-full object-cover" style={{ filter: 'saturate(0.75) contrast(1.05)' }} />
@@ -561,7 +569,7 @@ const Thread: React.FC<{
             <>
               <p className="font-lux-display text-[1.15rem] italic text-lux-ivory">Something off?</p>
               <p className="mt-1 text-[12px] leading-relaxed text-lux-taupe">
-                We’ll send the last notes and memes to moderation and take them out of your Rolodex. Two reports and they’re out of Brekup for good.
+                We’ll send the last notes and memes to moderation and take them out of your Rolodex. Two reports and they’re out of Brekup.com for good.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button onClick={() =>
@@ -607,15 +615,15 @@ const Thread: React.FC<{
                       }}
                       aria-label={`Send meme: ${m.text}`}
                       title={m.text}
-                      className="group relative block aspect-[4/3] w-full overflow-hidden border border-lux-line-soft transition-colors duration-300 hover:border-lux-champagne"
+                      className="group relative block aspect-square w-full overflow-hidden border border-lux-line-soft transition-colors duration-300 hover:border-lux-champagne"
                     >
-                      <img src={m.media} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]" style={{ filter: 'saturate(0.75)' }} />
+                      {m.meme ? <MemeCard meme={m.meme} still /> : <img src={m.media} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]" style={{ filter: 'saturate(0.75)' }} />}
                       <Watermark />
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 font-lux-label text-[11px] text-lux-taupe">{memes.length ? 'From your Vault · tap one to send it' : 'No picture memes in your Vault yet. Steal one on a call.'}</p>
+              <p className="mt-2 font-lux-label text-[11px] text-lux-taupe">{memes.length ? 'From your Vault · tap one to send it' : 'No memes in your Vault yet. Steal one on a call.'}</p>
             </div>
           )}
           <div className="flex items-end gap-3">
@@ -659,7 +667,7 @@ const Thread: React.FC<{
             {error ? (
               <span className="text-lux-garnet-light">{error}</span>
             ) : blocked ? (
-              <span className="text-lux-garnet-light">That looks like a handle, link or number. Brekup keeps everyone anonymous, so this one won’t send.</span>
+              <span className="text-lux-garnet-light">That looks like a handle, link or number. Brekup.com keeps everyone anonymous, so this one won’t send.</span>
             ) : (
               <span className="text-lux-taupe">
                 Arrives under your handle. Watermarked with your ID · {me?.viewerId}

@@ -8,6 +8,7 @@
 export type OnboardingStep =
   // Application (S1–S8)
   | 'splash' // S1
+  | 'sign-in' // Members' entrance: not part of applying
   | 'get-started' // Step 1: combines S2 invite code + S3 age gate + S4 verify identity
   | 'basic-profile' // S5
   | 'selfie-liveness' // S6
@@ -39,7 +40,7 @@ export type InviteCodeResult =
 export type IdentityMethod = 'google' | 'apple' | 'phone';
 
 /** Result of "Phone or device already used or banned?" */
-export type IdentityCheckResult = 'new' | 'existing-member' | 'banned-device';
+export type IdentityCheckResult = 'new' | 'existing-member' | 'banned-device' | 'no-account' /* only when signing in */;
 
 /** Result of "Liveness and duplicate-face pass?" */
 export type LivenessResult = 'pass' | 'retry' | 'duplicate-face';
@@ -89,6 +90,9 @@ export interface OnboardingDraft {
   phone: string;
   /** From Google. Shown only to the applicant. */
   email?: string;
+  /** Google profile photo. */
+  picture?: string;
+  /** Full name. Matches see only the first name, in the username. */
   displayName: string;
   languages: string[];
   interests: string[];

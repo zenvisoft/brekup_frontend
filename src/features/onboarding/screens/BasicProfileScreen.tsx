@@ -1,9 +1,13 @@
 /** S5 · Basic Profile: display name, languages, interests */
 import React from 'react';
+import { Avatar } from '../../../components/common/Avatar';
 import { BottomActions, Button, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/lux';
 
 export interface BasicProfileScreenProps {
+  /** Full name. */
   displayName: string;
+  /** Google profile photo. */
+  picture?: string;
   onDisplayNameChange: (v: string) => void;
   languages: string[];
   onToggleLanguage: (lang: string) => void;
@@ -19,12 +23,13 @@ export interface BasicProfileScreenProps {
 }
 
 export const NAME_MIN = 2;
-export const NAME_MAX = 24;
+export const NAME_MAX = 60;
 export const INTERESTS_MIN = 3;
 export const INTERESTS_MAX = 5;
 
 export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
   displayName,
+  picture,
   onDisplayNameChange,
   languages,
   onToggleLanguage,
@@ -49,22 +54,31 @@ export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
       <ScreenTitle
         eyebrow="About you"
         title="The basics"
-        subtitle="Your name is just for us. Matches only see a random handle, like Electric Kiwi #519."
+        subtitle="Your full name and photo are just for us. Matches see a username: your first name and a few letters, like Riya-KXQM."
       />
 
       <div className="flex flex-col gap-8">
+        {picture && (
+          <div className="flex items-center gap-4">
+            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border border-lux-champagne bg-lux-oxblood">
+              <Avatar src={picture} name={displayName} className="text-[22px]" />
+            </span>
+            <span className="text-[14px] leading-relaxed text-lux-taupe">Your Google photo. Only you and our reviewers see it.</span>
+          </div>
+        )}
+
         <Field
-          label="Display name"
+          label="Full name"
           htmlFor="display-name"
           error={nameError}
-          hint={`${name.length}/${NAME_MAX} · First name or nickname`}
+          hint={`${name.length}/${NAME_MAX} · First and last name`}
         >
           <TextInput
             id="display-name"
             value={displayName}
             maxLength={NAME_MAX}
-            autoComplete="nickname"
-            placeholder="e.g. Riya"
+            autoComplete="name"
+            placeholder="e.g. Riya Sharma"
             onChange={(e) => onDisplayNameChange(e.target.value)}
             invalid={!!nameError}
           />

@@ -61,17 +61,17 @@ export const UnderReviewScreen: React.FC<UnderReviewScreenProps> = ({ variant, q
         }
         subtitle={
           stats
-            ? 'You can close the app. We’ll notify you the moment there’s a decision.'
+            ? 'Keep this page open: it moves on by itself the moment there’s a decision.'
             : queue === 'priority'
-            ? 'Invited applicants are usually reviewed within a few minutes. You can close the app — we’ll notify you.'
-            : 'Most decisions take under 24 hours. You can close the app — we’ll notify you.'
+            ? 'Invited applicants are usually reviewed within a few minutes. This page moves on by itself.'
+            : 'Most decisions take under 24 hours. This page moves on by itself, or come back later.'
         }
       />
     ) : (
       <ScreenTitle
         eyebrow="Taking a closer look"
         title="A human is reviewing your application."
-        subtitle="Nothing's wrong. Some applications just need a second pair of eyes. This usually takes 1–2 days."
+        subtitle="Nothing's wrong. Some applications just need a second pair of eyes. This usually takes 1–2 days. This page moves on by itself once it's done."
       />
     )}
 

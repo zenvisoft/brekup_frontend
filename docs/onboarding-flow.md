@@ -24,6 +24,7 @@ in the backend's `.env` (steps in `brekup_backend/README.md`).
 |---|---|---|---|
 | S1 | Splash | `getInviteCodeFromUrl()` | invite link → Get started with the code pre-filled and auto-validated |
 | S2–S4 | **Get started** (one screen, `GetStartedScreen`) | **Phone:** `validateInviteCode` → `sendPhoneOtp` → `verifyIdentity('phone', …)`. **Google / Apple:** `validateInviteCode` → `verifyIdentity(provider, …)` → `submitAgeGate(dob, consents)` only if a `dob` came back | Empty code → **standard** · valid code → **invited (priority)** · bad code → inline error, fix or clear it · identity: `new` → S5, `existing-member` → sign in, `banned-device` → blocked · provider birthday under 18 → hard block + device flagged |
+| — | **Sign in** (`SignInScreen`, members only) | Same calls with `signIn: true` | `existing-member` → Home or their waiting screen · `no-account` → told so, with a link to Get started. Never creates an account |
 | S5 | Basic profile | none (stored in draft) | |
 | S6 | Selfie + liveness | `submitLivenessCheck(selfie)` | `pass` → S7 · `retry` → S6 · `duplicate-face` → blocked |
 | S7 | Public profile (optional) | none (stored in draft) | |
@@ -49,10 +50,10 @@ in the backend's `.env` (steps in `brekup_backend/README.md`).
 ```
 
 While in review, the waiting page shows `stats` as "Ahead of you" and "Est. wait" tiles (hidden if `stats` is missing).
-For now the user taps **Check my status** to call `getApplicationStatus()`. Polling or a push/websocket can be added later:
-call the container's `routeStatus(status)` when an update arrives.
+The waiting screens ask `getApplicationStatus()` every 5 seconds and move on by themselves; **Check my status** asks
+right away.
 
-> The invite code is also validated when its field loses focus, so the user sees “Priority” before submitting. The 18+ declaration and Terms & Privacy share one checkbox; both `consents` flags are sent as true.
+> The invite code is also validated when its field loses focus, so the user sees “Priority” before submitting. The buttons are never greyed out: pressing one without the box ticked, or without a full phone number, shows an error beside it. The 18+ declaration and Terms & Privacy share one checkbox; both `consents` flags are sent as true.
 >
 > **No date-of-birth question.** The app never asks for a birthday. Age relies on the 18+ declaration checkbox, plus a silent `submitAgeGate` when Google shares a birthday (People API `user.birthday.read`; Apple never shares one). Under-18s who tick the box are only caught later by the scoring engine’s “suspected minor → ID verification” branch. This is a deliberate product decision that departs from FigJam S3; confirm it with whoever owns safety and compliance.
 
