@@ -3,25 +3,30 @@
  * with an editorial headline over it. Hidden below the `lg` breakpoint, where the flow stays single-column.
  */
 import React from 'react';
-import { Check } from 'lucide-react';
 import type { OnboardingStep } from '../types';
-import { APPLICATION_STEP_LABELS, HERO_CONTENT, PHASE_FOR_STEP, VIDEO_FOR_STEP } from '../heroContent';
+import { HERO_CONTENT, PHASE_FOR_STEP, VIDEO_FOR_STEP } from '../heroContent';
 import { Accent, Eyebrow, Seal } from './lux';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-/** With reduced motion on, the hero shows the clip's still frame instead of playing it. */
-function usePrefersReducedMotion() {
-  const [reduce, setReduce] = React.useState(() => window.matchMedia?.(REDUCED_MOTION).matches ?? false);
+/** Tailwind's `lg`: where the split screen starts. */
+const DESKTOP = '(min-width: 1024px)';
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = React.useState(() => window.matchMedia?.(query).matches ?? false);
   React.useEffect(() => {
-    const mq = window.matchMedia?.(REDUCED_MOTION);
+    const mq = window.matchMedia?.(query);
     if (!mq) return;
-    const onChange = () => setReduce(mq.matches);
+    const onChange = () => setMatches(mq.matches);
+    onChange();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return reduce;
+  }, [query]);
+  return matches;
 }
+
+/** A video hidden with CSS still downloads and plays, so only render the one for the current layout. */
+export const useIsDesktop = () => useMediaQuery(DESKTOP);
 
 /** Slightly below real time, so the footage feels unhurried and doesn't compete with the form. */
 const HERO_PLAYBACK_RATE = 0.8;
@@ -34,19 +39,22 @@ const slowDown = (e: React.SyntheticEvent<HTMLVideoElement>) => {
  * Muted, looping background clip graded to the theme: desaturated, a little more contrast,
  * and an oxblood wash so bright footage reads as candle-lit rather than neon.
  */
-export const GradedVideo: React.FC<{ src: string; alt: string; position?: string; className?: string }> = ({
+export const GradedVideo: React.FC<{ src: string; poster?: string; alt: string; position?: string; className?: string }> = ({
   src,
+  poster,
   alt,
   position,
   className = '',
 }) => {
-  const reduceMotion = usePrefersReducedMotion();
+  // With reduced motion on, show the clip's still frame instead of playing it.
+  const reduceMotion = useMediaQuery(REDUCED_MOTION);
   return (
     <div className={`absolute inset-0 overflow-hidden ${className}`}>
       {/* Always muted, inline so iOS doesn't go fullscreen. With reduced motion the #t fragment parks it on an early frame. */}
       <video
         key={`${src}-${reduceMotion}`}
         src={reduceMotion ? `${src}#t=0.5` : src}
+        poster={poster}
         autoPlay={!reduceMotion}
         muted
         loop
@@ -67,12 +75,12 @@ export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
   const phase = PHASE_FOR_STEP[step];
   const c = HERO_CONTENT[phase];
   const video = VIDEO_FOR_STEP[step];
-  const appIdx = APPLICATION_STEP_LABELS.findIndex((s) => s.step === step);
+  const isDesktop = useIsDesktop();
 
   return (
     <aside className="relative hidden h-dvh overflow-hidden bg-lux-oxblood lg:sticky lg:top-0 lg:flex lg:flex-col" aria-label="About Brekup.com">
       {video ? (
-        <GradedVideo src={video.src} alt={video.alt} position={video.position} />
+        isDesktop && <GradedVideo src={video.src} alt={video.alt} position={video.position} />
       ) : (
         <div className="absolute inset-x-0 top-[18%] flex justify-center">
           <Seal className="h-56 w-56 opacity-80" />
@@ -95,42 +103,18 @@ export const HeroPanel: React.FC<{ step: OnboardingStep }> = ({ step }) => {
       {/* Top bar */}
       <div className="relative z-10 flex items-center justify-between p-10 xl:p-14">
         <img src="/onboarding/Logo-com.png" alt="Brekup.com" width={1481} height={306} className="h-8 w-auto xl:h-9" />
-        <span className="font-lux-label text-[12px] text-lux-champagne">Verified members · 18+</span>
+        {phase !== 'apply' && <span className="font-lux-label text-[12px] text-lux-champagne">Verified members · 18+</span>}
       </div>
 
       {/* Intro text */}
       <div className="relative z-10 mt-auto flex flex-col gap-6 p-10 xl:p-14">
-        <Eyebrow>{c.eyebrow}</Eyebrow>
-        <h2 className="max-w-2xl font-lux-display text-[3.4rem] uppercase leading-[0.95] tracking-[-0.04em] text-lux-ivory xl:text-[4.4rem]">
+        {c.eyebrow && <Eyebrow>{c.eyebrow}</Eyebrow>}
+        <h2 className="max-w-3xl text-balance font-lux-display text-[3.4rem] uppercase leading-[1.08] tracking-[0.01em] text-lux-ivory xl:text-[4.4rem]">
           {c.headline[0]}
           <Accent>{c.headline[1]}</Accent>
           {c.headline[2]}
         </h2>
-        <p className="max-w-md text-[15px] leading-relaxed text-lux-taupe">{c.body}</p>
-
-        {phase === 'apply' && (
-          <ol className="mt-6 grid grid-cols-5 border-t border-lux-line pt-5" aria-label="Application steps">
-            {APPLICATION_STEP_LABELS.map((s, i) => {
-              const done = i < appIdx;
-              const current = i === appIdx;
-              return (
-                <li
-                  key={s.step}
-                  aria-current={current ? 'step' : undefined}
-                  className={`flex flex-col gap-2 pr-3 transition-colors duration-500 ${
-                    current ? 'text-lux-ivory' : done ? 'text-lux-champagne' : 'text-lux-taupe'
-                  }`}
-                >
-                  <span className="flex h-5 items-center font-lux-display text-lg italic">
-                    {done ? <Check size={15} strokeWidth={1.5} /> : String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span className="font-lux-label text-[12px] leading-snug">{s.label}</span>
-                  {current && <span className="h-px w-6 bg-lux-garnet-light" aria-hidden="true" />}
-                </li>
-              );
-            })}
-          </ol>
-        )}
+        {c.body && <p className="max-w-md text-[15px] leading-relaxed text-lux-taupe">{c.body}</p>}
       </div>
     </aside>
   );

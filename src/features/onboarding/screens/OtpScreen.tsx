@@ -12,13 +12,14 @@ export interface OtpScreenProps {
   onEditPhone: () => void;
   resendInSeconds: number;
   verifying: boolean;
-  error: string | null;
+  /** The code was wrong: the digits turn red until it changes. */
+  invalid: boolean;
   /** Sign-up shows its progress; sign-in has none. */
   step?: number;
   totalSteps?: number;
 }
 
-export const OtpScreen: React.FC<OtpScreenProps> = ({ phone, otp, onOtpChange, onVerify, onResend, onEditPhone, resendInSeconds, verifying, error, step, totalSteps }) => {
+export const OtpScreen: React.FC<OtpScreenProps> = ({ phone, otp, onOtpChange, onVerify, onResend, onEditPhone, resendInSeconds, verifying, invalid, step, totalSteps }) => {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const complete = otp.every((d) => d !== '');
 
@@ -60,10 +61,11 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ phone, otp, onOtpChange, o
       >
         <fieldset className="flex flex-col gap-3">
           <FieldLabel as="legend">Enter code</FieldLabel>
-          <div key={error} className={`grid grid-cols-6 gap-3 ${error ? 'lux-shake' : ''}`}>
+          <div className={`grid grid-cols-6 gap-3 ${invalid ? 'lux-shake' : ''}`}>
             {otp.map((d, i) => (
               <input
                 key={i}
+                id={`otp-${i}`}
                 ref={(el) => (refs.current[i] = el)}
                 aria-label={`Digit ${i + 1}`}
                 inputMode="numeric"
@@ -76,16 +78,11 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ phone, otp, onOtpChange, o
                   if (e.key === 'Backspace' && !d && i > 0) refs.current[i - 1]?.focus();
                 }}
                 className={`h-16 min-w-0 border-0 border-b bg-transparent text-center font-lux-display text-3xl text-lux-ivory caret-lux-champagne outline-none transition-colors focus:border-lux-champagne ${
-                  error ? 'border-lux-garnet-light' : d ? 'border-lux-champagne' : 'border-lux-line'
+                  invalid ? 'border-lux-garnet-light' : d ? 'border-lux-champagne' : 'border-lux-line'
                 }`}
               />
             ))}
           </div>
-          {error && (
-            <p role="alert" className="text-[13px] text-lux-garnet-light">
-              {error}
-            </p>
-          )}
           <p className="text-[13px] text-lux-taupe">
             {resendInSeconds > 0 ? (
               <>Didn’t get it? Resend in 0:{String(resendInSeconds).padStart(2, '0')}</>

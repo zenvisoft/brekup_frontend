@@ -15,6 +15,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { zoneFor, luxLightColor } from '../vibe/VibeKnob';
 import { Accent, Eyebrow } from '../onboarding/components/lux';
+import { showError } from '../../components/common/ErrorToast';
 import { http } from '../../services/api';
 import { CallEnded, CallSession, createSession, listen, socket } from '../../services/realtime';
 import { useSession } from '../../services/session';
@@ -93,7 +94,10 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
       socket.emit('queue:join', { vibe }, (res: { ok: boolean; error?: string }) => {
         stuck.current = !res.ok;
         if (res.ok) return setProblem(null);
-        setProblem(res.error === 'no-matches-left' ? 'That was your last match for today. The deck refills at midnight.' : 'We couldn’t start the search. Go back and try again.');
+        const none = res.error === 'no-matches-left';
+        const why = none ? 'That was your last match for today. The deck refills at midnight.' : 'We couldn’t start the search. Go back and try again.';
+        setProblem(why); // stays on the page, so it still explains itself once the toast is gone
+        showError(why, { title: none ? 'No matches left' : 'Search didn’t start', action: { label: 'Back to Home', run: onLeave } });
       });
     };
     const off = [
@@ -150,7 +154,7 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
   /** Development only: see the call screens without a second member. */
   const preview = async () => {
     const debates = await http.get<DebatePrompt[]>('/debates').catch(() => []);
-    if (!debates.length) return setProblem('The backend isn’t answering, so there is nothing to preview.');
+    if (!debates.length) return showError('The backend isn’t answering, so there is nothing to preview.');
     socket.emit('queue:leave');
     setSession(createPreviewSession(debates));
     setPhase('matched');
@@ -209,7 +213,7 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
       {/* Search screen. Stays mounted under the call while it blurs in, dissolving into the blur. */}
       {(!live || revealing) && (
         <main
-          className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-lux-onyx px-6 py-24 font-lux-body text-lux-ivory antialiased"
+          className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-lux-onyx px-6 py-24 max-sm:pb-6 max-sm:pt-[72px] font-lux-body text-lux-ivory antialiased"
           style={
             revealing
               ? {
@@ -265,16 +269,18 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
             <div aria-live="polite" className="flex max-w-xl flex-col items-center">
               <div
                 key={searching ? 'eyebrow-searching' : 'eyebrow-matched'}
-                className="mt-16"
+                className="mt-7 sm:mt-16"
                 style={{ animation: 'brkTextSwap 600ms cubic-bezier(0.22,1,0.36,1) both' }}
               >
                 <Eyebrow centered>
-                  <span className="brk-dots">{problem ? 'Not tonight' : searching ? `${zone.label} · searching the lounge` : 'Connecting you now'}</span>
+                  <span className="brk-dots whitespace-nowrap">
+                    {problem ? 'Not tonight' : searching ? <>{zone.label} · searching<span className="max-sm:hidden"> the lounge</span></> : 'Connecting you now'}
+                  </span>
                 </Eyebrow>
               </div>
               <h1
                 key={searching ? 'searching' : 'matched'}
-                className="mt-5 text-balance text-center lux-heading"
+                className="mt-3 text-balance text-center lux-heading max-sm:!text-[min(6.4vw,1.75rem)] sm:mt-5"
                 style={{ animation: 'brkTextSwap 700ms cubic-bezier(0.22,1,0.36,1) 100ms both' }}
               >
                 {searching ? (
@@ -295,12 +301,12 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
                 )}
               </h1>
               {searching && !problem && !slow && online !== 1 && (
-                <p key={step} className="lux-rise mt-5 text-center text-[14px] text-lux-taupe">
+                <p key={step} className="lux-rise mt-3 text-center text-[14px] text-lux-taupe sm:mt-5">
                   {HUNTING[step % HUNTING.length]}
                 </p>
               )}
               {searching && (problem || slow || online === 1) && (
-                <p className="mt-5 max-w-sm text-center text-[14px] leading-relaxed text-lux-taupe">
+                <p className="mt-3 max-w-sm text-balance text-center text-[13px] leading-relaxed text-lux-taupe sm:mt-5 sm:text-[14px]">
                   {problem ?? (online === 1 ? 'You’re the only one in the lounge right now. Your call starts as soon as another member joins and taps Start matching.' : 'Quiet in here right now. We’ll keep looking for as long as you stay.')}
                 </p>
               )}

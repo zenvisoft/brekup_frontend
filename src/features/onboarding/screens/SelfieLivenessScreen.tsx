@@ -1,7 +1,7 @@
 /** S6 · Live Selfie + Liveness Check (+ "Fail, retry" loop) */
 import React from 'react';
-import { AlertCircle, Camera, CheckCircle2, Lock } from 'lucide-react';
-import { Banner, BottomActions, Button, ScreenTitle, StepHeader } from '../components/lux';
+import { Camera, CheckCircle2, Lock } from 'lucide-react';
+import { Accent, BottomActions, Button, ScreenTitle, StepHeader } from '../components/lux';
 
 export type LivenessPhase = 'intro' | 'capturing' | 'checking' | 'retry' | 'passed';
 
@@ -37,9 +37,12 @@ export const SelfieLivenessScreen: React.FC<SelfieLivenessScreenProps> = ({
     <>
       <StepHeader onBack={busy ? undefined : onBack} step={step} totalSteps={totalSteps} />
       <ScreenTitle
-        eyebrow="Live selfie"
-        title="Quick face check"
-        subtitle="Confirms you're a real person and haven't been banned before. Your selfie is never shown to matches."
+        title={
+          <>
+            Prove you’re not a <Accent>bot</Accent>.
+          </>
+        }
+        subtitle="One quick selfie to check you’re real and haven’t been banned. Matches never see it."
       />
 
       {/* Camera viewport. TODO(backend): replace with the liveness SDK's camera component. */}
@@ -59,23 +62,9 @@ export const SelfieLivenessScreen: React.FC<SelfieLivenessScreenProps> = ({
         )}
       </div>
 
-      <div className="mt-6 flex flex-col gap-3">
-        {phase === 'retry' && (
-          <Banner tone="error" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
-            We couldn't confirm that one. Find good light, remove sunglasses or masks, and keep your face inside the oval.
-          </Banner>
-        )}
-        {phase === 'intro' && (
-          <ul className="flex flex-col text-sm text-lux-taupe">
-            {['Good light, face fully visible', 'Follow the on-screen prompts', 'Takes about 10 seconds'].map((t, i) => (
-              <li key={t} className="flex items-baseline gap-4 border-b border-lux-line-soft py-2.5 last:border-0">
-                <span className="font-lux-display italic text-lux-champagne">{String(i + 1).padStart(2, '0')}</span>
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {(phase === 'intro' || phase === 'retry') && (
+        <p className="mt-6 text-center text-[15px] text-lux-ivory">Good light. Whole face. About ten seconds.</p>
+      )}
 
       <BottomActions>
         <p className="flex items-center justify-center gap-1.5 text-xs text-lux-taupe">

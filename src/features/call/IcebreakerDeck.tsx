@@ -32,7 +32,9 @@ export const IcebreakerDeck: React.FC<{
   session: CallSession;
   /** Called once both of you have voted on a debate. */
   onDebate?: (debate: Debate) => void;
-}> = ({ partnerName, session, onDebate }) => {
+  /** Phones: the cards fill the room there is instead of keeping a playing card's shape. */
+  compact?: boolean;
+}> = ({ partnerName, session, onDebate, compact = false }) => {
   const prompts = session.debates;
   const [idx, setIdx] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
@@ -119,13 +121,13 @@ export const IcebreakerDeck: React.FC<{
   const ease = `${FLY_MS}ms cubic-bezier(0.2,0.8,0.3,1)`;
 
   return (
-    <div>
+    <div className={compact ? 'flex min-h-0 flex-1 flex-col' : undefined}>
       <style>{`
         @keyframes brkDeckIn { from { opacity: 0 } to { opacity: 1 } }
         @keyframes luxTagIn { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
       `}</style>
 
-      <div className="relative mx-auto mb-8 aspect-[5/7.4] w-[min(82%,280px,calc((90dvh-19.5rem)/1.5))]">
+      <div className={compact ? 'relative mx-1 mb-6 min-h-[11rem] flex-1' : 'relative mx-auto mb-8 aspect-[5/7.4] w-[min(82%,280px,calc((90dvh-19.5rem)/1.5))]'}>
         {Array.from({ length: VISIBLE }, (_, p) => VISIBLE - 1 - p).map((p) => {
           const n = idx + p;
           const prompt = prompts[n % prompts.length];
@@ -166,13 +168,17 @@ export const IcebreakerDeck: React.FC<{
               {/* Faint diamond in the middle of the face */}
               <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[42%] h-[46%] -translate-x-1/2 -translate-y-1/2 rotate-45 border border-lux-line-soft" style={{ aspectRatio: '1 / 1' }} />
               {/* Corner marks */}
-              <span aria-hidden="true" className="absolute left-5 top-4 font-lux-display text-2xl italic text-lux-champagne">?</span>
-              <span aria-hidden="true" className="absolute bottom-4 right-5 rotate-180 font-lux-display text-2xl italic text-lux-champagne">?</span>
+              {!compact && (
+                <>
+                  <span aria-hidden="true" className="absolute left-5 top-4 font-lux-display text-2xl italic text-lux-champagne">?</span>
+                  <span aria-hidden="true" className="absolute bottom-4 right-5 rotate-180 font-lux-display text-2xl italic text-lux-champagne">?</span>
+                </>
+              )}
 
-              <div className="relative flex h-full flex-col px-6 pb-10 pt-10">
+              <div className={`relative flex h-full flex-col ${compact ? 'px-5 pb-4 pt-4' : 'px-6 pb-10 pt-10'}`}>
                 <div className="flex flex-1 flex-col items-center justify-center text-center">
                   <span className="font-lux-label text-[11px] text-lux-champagne">{prompt.category}</span>
-                  <p className="mt-4 font-lux-display text-[1.35rem] leading-[1.15] text-lux-ivory">{prompt.question}</p>
+                  <p className={`font-lux-display leading-[1.15] text-lux-ivory ${compact ? `mt-1.5 px-5 ${prompt.question.length > 55 ? 'text-[1.02rem]' : 'text-[1.2rem]'}` : 'mt-4 text-[1.35rem]'}`}>{prompt.question}</p>
                 </div>
 
                 {/* Voting: YES garnet, NO champagne. Tags mark who picked what. */}
@@ -219,7 +225,7 @@ export const IcebreakerDeck: React.FC<{
                     );
                   })}
                 </div>
-                <p className="mt-3 h-4 text-center font-lux-label text-[11px] text-lux-taupe">
+                <p className={`h-4 text-center font-lux-label ${compact ? 'mt-2' : 'mt-3'} text-[11px] text-lux-taupe`}>
                   {!cardVotes.mine
                     ? 'Pick a side'
                     : !cardVotes.theirs
@@ -229,12 +235,23 @@ export const IcebreakerDeck: React.FC<{
                         : 'Opposite sides. Discuss.'}
                 </p>
               </div>
+              {compact && isTop && (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => swipe(1)}
+                  aria-label="Next debate"
+                  className="absolute right-3 top-3 grid h-11 w-11 place-items-center text-lux-taupe transition-colors duration-300 hover:text-lux-champagne focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-4 focus-visible:outline-lux-champagne"
+                >
+                  <ArrowRight size={18} strokeWidth={1.5} />
+                </button>
+              )}
             </div>
           );
         })}
       </div>
 
-      <div className="flex items-center justify-center gap-5">
+      {!compact && <div className="flex items-center justify-center gap-5">
         <button
           type="button"
           onClick={() => swipe(-1)}
@@ -252,7 +269,7 @@ export const IcebreakerDeck: React.FC<{
         >
           <ArrowRight size={16} strokeWidth={1.5} />
         </button>
-      </div>
+      </div>}
     </div>
   );
 };

@@ -15,8 +15,8 @@ export interface HeroContent {
   /** Headline split so the middle part renders as a champagne serif italic accent. */
   headline: [before: string, accent: string, after: string];
   /** Small spaced-capitals line above the headline. */
-  eyebrow: string;
-  body: string;
+  eyebrow?: string;
+  body?: string;
 }
 export interface HeroVideo {
   /** Muted, looping background clip. */
@@ -24,6 +24,8 @@ export interface HeroVideo {
   alt: string;
   /** CSS object-position, so faces stay above the dark fade. */
   position: string;
+  /** Small, tighter cut for phones and tablets, where the wide original would lose its subject. */
+  mobile?: { src: string; poster: string; position: string };
   /** Where the clip came from. */
   credit: string;
 }
@@ -33,9 +35,10 @@ const HERO_VIDEOS = {
   dinner: {
     src: '/home/6839664-uhd_4096_2160_25fps.mp4',
     alt: 'A candlelit table for two with wine, cheese and grapes, hands reaching for the glasses',
-    // Slightly left of centre: a tall phone crop then holds the left candle and the bottle,
-    // and the wider desktop panel keeps both candles. The hands come in from the sides.
+    // Slightly left of centre, so the desktop panel keeps both candles. The hands come in from the sides.
     position: '46% center',
+    // Square cut centred on the two candles and the bottle, 1080px, no sound.
+    mobile: { src: '/home/dinner-mobile.mp4', poster: '/home/dinner-mobile.jpg', position: 'center' },
     // Assumed from the file name (Pexels clip id).
     credit: 'https://www.pexels.com/video/6839664/',
   },
@@ -105,19 +108,18 @@ export const PHASE_FOR_STEP: Record<OnboardingStep, HeroPhase> = {
 
 export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
   intro: {
-    eyebrow: 'Members only · 18+',
-    headline: ['Three minutes. One ', 'stranger', '. Zero small talk.'],
-    body: 'Spin your vibe, match with someone on the same wavelength, and decide together if it’s worth keeping in touch.',
+    // The phone version of these lines is in SplashScreen.
+    headline: ['Your next favourite person is a ', 'stranger', '.'],
+    body: 'Three-minute video chats. Keep in touch only if you both say yes.',
   },
   signin: {
     eyebrow: 'Members’ entrance',
     headline: ['Same table. New ', 'stranger', '.'],
     body: 'Your Rolodex, your stolen memes and today’s matches are right where you left them.',
   },
+  // Headline only: the form beside it does the explaining, and has its own step counter.
   apply: {
-    eyebrow: 'Your application',
-    headline: ['Real people only. That’s the ', 'whole point', '.'],
-    body: 'Every member is age-checked and verified, so the person on the other side of the call is who they say they are. It takes about three minutes.',
+    headline: ['Strangers, minus the ', 'strange', '.'],
   },
   review: {
     eyebrow: 'Under review',
@@ -135,11 +137,3 @@ export const HERO_CONTENT: Record<HeroPhase, HeroContent> = {
     body: 'We’re strict about age and identity so every conversation can be fun without worrying about who’s on the other side.',
   },
 };
-/** Labels for the application checklist shown on the left during S2–S8. */
-export const APPLICATION_STEP_LABELS: { step: OnboardingStep; label: string }[] = [
-  { step: 'get-started', label: 'Get started' },
-  { step: 'basic-profile', label: 'About you' },
-  { step: 'selfie-liveness', label: 'Live selfie' },
-  { step: 'link-public-profile', label: 'Public profile' },
-  { step: 'review-submit', label: 'Review & submit' },
-];

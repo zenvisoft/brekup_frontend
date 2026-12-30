@@ -5,6 +5,7 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../../components/common/Avatar';
+import { showError } from '../../components/common/ErrorToast';
 import { http, messageOf } from '../../services/api';
 import type { DebatePrompt } from '../../types';
 
@@ -43,7 +44,6 @@ const keepKey = (k: string) => {
 export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ showToast }) => {
   const [key, setKey] = useState(readKey);
   const [draftKey, setDraftKey] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'applications' | 'reports' | 'debates' | 'invites'>('applications');
   const [overview, setOverview] = useState<Overview | null>(null);
   const [apps, setApps] = useState<Application[]>([]);
@@ -68,11 +68,10 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
       setApps(a);
       setReports(r);
       setDebates(d);
-      setError(null);
       setKey(k);
       keepKey(k);
     } catch (e) {
-      setError(messageOf(e));
+      showError(messageOf(e), { title: 'Couldn’t open the console' });
       if ((e as { status?: number }).status === 401) {
         setKey('');
         keepKey('');
@@ -89,7 +88,7 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
       await http.post(`/admin${path}`, body, headers);
       showToast(done);
     } catch (e) {
-      showToast(messageOf(e));
+      showError(messageOf(e));
     }
     load(key);
   };
@@ -100,7 +99,7 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
     const res = await fetch(`/api/admin/applications/${id}/id-document/${side}`, { headers });
     if (!res.ok || !tabRef) {
       tabRef?.close();
-      return showToast('No image for that side.');
+      return showError('No image for that side.', { title: 'Nothing to show' });
     }
     tabRef.location.href = URL.createObjectURL(await res.blob());
   };
@@ -122,7 +121,6 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
             Admin key
             <input type="password" autoFocus autoComplete="off" value={draftKey} onChange={(e) => setDraftKey(e.target.value)} className={`${input} mt-1.5 w-full`} />
           </label>
-          {error && <p role="alert" className="text-xs font-bold text-[#c4342d]">{error}</p>}
           <button type="submit" className={`${pill} w-full bg-[#1769E8] text-white`}>Open console</button>
         </form>
       </div>

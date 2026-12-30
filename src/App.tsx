@@ -20,6 +20,7 @@ import { RolodexPage as NewRolodexPage } from './features/rolodex/RolodexPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { CallPage } from './features/call/CallPage';
 import { AdminPage } from './features/admin/AdminPage';
+import { ErrorToast, hideError, showError } from './components/common/ErrorToast';
 import { http, messageOf } from './services/api';
 import { SessionProvider, useSession } from './services/session';
 import { VibeDashboardPage } from './pages/VibeDashboardPage';
@@ -52,6 +53,7 @@ export default function App() {
   return (
     <SessionProvider>
       <Screens />
+      <ErrorToast />
     </SessionProvider>
   );
 }
@@ -69,6 +71,7 @@ function Screens() {
       window.history.pushState(null, '', path + window.location.search);
     }
   }, [activeView]);
+  useEffect(() => hideError, [activeView]); // an error about the last page doesn't follow you to the next
   useEffect(() => {
     const onPop = () => setActiveView(VIEW_FOR_PATH[window.location.pathname] ?? 'onboarding-entry');
     window.addEventListener('popstate', onPop);
@@ -160,7 +163,7 @@ function Screens() {
     if (inside && activeView === 'onboarding-entry') setActiveView('home');
   }, [me, inside, activeView]);
 
-  const handleSignOut = () => signOut().catch((e) => showToast(messageOf(e)));
+  const handleSignOut = () => signOut().catch((e) => showError(messageOf(e)));
 
   // Matching Queue Effect
   useEffect(() => {
@@ -363,7 +366,7 @@ function Screens() {
             await refresh();
             setActiveView(next === 'match' ? 'call' : 'home');
           }}
-          onSignIn={async () => void (await refresh().catch((e) => showToast(messageOf(e))))}
+          onSignIn={async () => void (await refresh().catch((e) => showError(messageOf(e))))}
           onOpenLink={(link) => {
             // TODO: Terms / Privacy / Guidelines / Support pages are not designed yet.
             showToast(`${link[0].toUpperCase()}${link.slice(1)} page coming soon.`);
@@ -390,7 +393,7 @@ function Screens() {
     return (
       <>
         <GlobalEditorialStyles />
-        <AppShell current={activeView} onNavigate={setActiveView} displayName={me.displayName} avatarUrl={me.picture ?? undefined} onSignOut={handleSignOut} bleed={activeView === 'home'}>
+        <AppShell current={activeView} onNavigate={setActiveView} displayName={me.displayName} avatarUrl={me.picture ?? undefined} onSignOut={handleSignOut} bleed={activeView === 'home'} wide={activeView === 'rolodex'}>
           {activeView === 'home' && (
             <HomePage
               displayName={me.displayName}
@@ -414,7 +417,7 @@ function Screens() {
                 show(languages);
                 http.put('/me/languages', { languages }).catch((e) => {
                   show(before);
-                  showToast(messageOf(e));
+                  showError(messageOf(e), { title: 'Languages not saved' });
                 });
               }}
             />}

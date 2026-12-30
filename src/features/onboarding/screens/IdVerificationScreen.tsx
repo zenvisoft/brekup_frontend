@@ -9,7 +9,6 @@ export interface IdVerificationScreenProps {
   onPickFront: (file: File) => void;
   onPickBack: (file: File) => void;
   submitting: boolean;
-  error?: string | null;
   onSubmit: () => void;
 }
 
@@ -49,7 +48,6 @@ export const IdVerificationScreen: React.FC<IdVerificationScreenProps> = ({
   onPickFront,
   onPickBack,
   submitting,
-  error,
   onSubmit,
 }) => (
   <>
@@ -69,7 +67,6 @@ export const IdVerificationScreen: React.FC<IdVerificationScreenProps> = ({
     </Card>
 
     <BottomActions>
-      {error && <p role="alert" className="text-center text-[13px] text-lux-garnet-light">{error}</p>}
       <p className="text-center text-xs text-lux-taupe">Accepted: Aadhaar, passport, driving licence, voter ID.</p>
       <Button onClick={onSubmit} loading={submitting} disabled={!frontFileName || !backFileName}>
         Submit ID

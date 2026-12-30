@@ -1,11 +1,24 @@
 /** DEV-ONLY, in the preview call: what the nudity check sees, and a button to see the blur without needing a reason. */
-import React from 'react';
+import React, { useState } from 'react';
 import type { useVideoSafety } from './useVideoSafety';
 
 const pct = (n = 0) => `${Math.round(n * 100)}%`;
 
-export const SafetyDevPanel: React.FC<{ safety: ReturnType<typeof useVideoSafety> }> = ({ safety: { status, last, pretend } }) => (
-  <div className="fixed left-10 top-24 z-30 w-48 border border-lux-line bg-lux-surface p-3 font-lux-body text-[12px] leading-relaxed text-lux-ivory">
+export const SafetyDevPanel: React.FC<{
+  safety: ReturnType<typeof useVideoSafety>;
+  /** Phones: a small button until it is needed, so it covers nothing. */
+  compact?: boolean;
+}> = ({ safety: { status, last, pretend }, compact = false }) => {
+  const [open, setOpen] = useState(false);
+  return (
+  <>
+  {compact && (
+    <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Nudity check (dev)" className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-30 grid h-10 w-10 place-items-center text-[11px] text-lux-taupe">
+      Dev
+    </button>
+  )}
+  {(!compact || open) && (
+  <div className={`fixed ${compact ? 'bottom-20 left-3' : 'left-10 top-24'} z-30 w-48 border border-lux-line bg-lux-surface p-3 font-lux-body text-[12px] leading-relaxed text-lux-ivory`}>
     <div className="text-lux-champagne">Nudity check (dev)</div>
     <div>Status: {status}</div>
     {last && (
@@ -20,4 +33,7 @@ export const SafetyDevPanel: React.FC<{ safety: ReturnType<typeof useVideoSafety
       Test the blur
     </button>
   </div>
-);
+  )}
+  </>
+  );
+};

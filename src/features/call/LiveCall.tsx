@@ -1,8 +1,10 @@
 /**
- * Live call. Two layouts, picked by screen width:
+ * Live call. Three layouts, picked by screen width:
  *  - Larger screens (1024px+): three columns. The match's video, the Playground in the middle with the
  *    call controls floating under it, and your own camera.
- *  - Phones: like a WhatsApp video call. The match's video fills the screen, your camera floats in a small
+ *  - Phones (under 640px): both faces side by side at the top, the Playground always open under them, and
+ *    the controls at the bottom. Fills the screen exactly, so nothing scrolls under the browser's toolbar.
+ *  - Tablets in between: like a WhatsApp video call. The match's video fills the screen, your camera floats in a small
  *    tile you can drag to any corner, round controls sit at the bottom, and the Playground opens as a
  *    bottom sheet (90% of the screen). It stays mounted while closed, so a half-played round survives.
  *
@@ -11,6 +13,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Eye, Flag, Mic, MicOff, PhoneOff, ScanFace, ShieldAlert, Smile, Sparkles, Video, VideoOff, VolumeX, X } from 'lucide-react';
 import type { CallEnded, CallSession } from '../../services/realtime';
+import { PHONE, useMedia } from '../../components/common/useMedia';
 import { useSession } from '../../services/session';
 import { RemoteVideo, REVEAL_MS } from './RemoteVideo';
 import { useCallConnection } from './useCallConnection';
@@ -251,17 +254,6 @@ const SquareButton: React.FC<{
 
 /** True on larger screens (1024px+), where the call uses the three-column layout. */
 const WIDE = '(min-width: 1024px)';
-const useWide = () => {
-  const [wide, setWide] = useState(() => window.matchMedia?.(WIDE).matches ?? true);
-  useEffect(() => {
-    const mq = window.matchMedia?.(WIDE);
-    if (!mq) return;
-    const onChange = () => setWide(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return wide;
-};
 
 export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering, onSkip, onEnd, onReport }) => {
   const { me } = useSession();
@@ -363,7 +355,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
       const off = session.on('call:shared', (d) => {
         if (d.ref !== ref) return;
         if (d.error) return finish(d.error);
-        setPlayOpen(false); // phones: the sheet makes way for the meme
+        setPlayOpen(false); // tablets: the sheet makes way for the meme
         land(d.post, true);
         finish(null);
       });
@@ -375,23 +367,24 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
   const filterTray = filtersOpen && cameraOn && !failed && (
     <FilterTray value={filter} status={filterStatus} onChange={setFilter} onClose={() => setFiltersOpen(false)} hiddenFromThem={!revealed} />
   );
-  const wide = useWide();
+  const wide = useMedia(WIDE, true);
+  const phone = useMedia(PHONE, false);
 
-  // Phones: Playground drawer. Closed to start, so the first thing you see is the person.
+  // Tablets: Playground drawer. Closed to start, so the first thing you see is the person.
   const [playOpen, setPlayOpen] = useState(false);
   const drawerId = useId();
   const drawerRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // Closed drawer: out of the tab order and hidden from screen readers.
-  // Re-applied when the layout switches, because the phone drawer is a fresh element then.
+  // Re-applied when the layout switches, because the drawer is a fresh element then.
   useEffect(() => {
     const el = drawerRef.current as (HTMLElement & { inert?: boolean }) | null;
     if (el) el.inert = !playOpen;
-  }, [playOpen, wide]);
-  // Switching to the larger layout closes the phone drawer, so it isn't found open when coming back.
+  }, [playOpen, wide, phone]);
+  // Switching to another layout closes the drawer, so it isn't found open when coming back.
   useEffect(() => {
-    if (wide) setPlayOpen(false);
-  }, [wide]);
+    if (wide || phone) setPlayOpen(false);
+  }, [wide, phone]);
   // Escape closes the drawer, unless a popup (Report, Keep in touch…) is open and handles it.
   useEffect(() => {
     if (!playOpen) return;
@@ -454,6 +447,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
       blurFaces={blurFaces}
       safety={safety}
       onReport={openReport}
+      compact={phone}
     />
   );
 
@@ -463,6 +457,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
       session={session}
       memes={{ shown, onDrop: sendMeme, onReact: react }}
       onDebate={(d) => setDebates((all) => [...all, d])}
+      compact={phone}
     />
   );
 
@@ -483,7 +478,8 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
           callId={session.callId}
           onReact={react}
           onDone={() => setDrop(null)}
-          className={wide ? 'fixed left-6 top-[13vh] w-[calc((100vw-5.5rem)*0.375)]' : 'fixed inset-x-0 top-[15vh]'}
+          compact={phone}
+          className={wide ? 'fixed left-6 top-[13vh] w-[calc((100vw-5.5rem)*0.375)]' : phone ? 'fixed inset-x-3 bottom-[5.5rem]' : 'fixed inset-x-0 top-[15vh]'}
         />
       )}
       <FloatingReactions bubbles={bubbles} />
@@ -524,7 +520,7 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
       />
 
       {cameraProblem && cameraNote && !keepOpen && (
-        <div role="alert" className="fixed left-1/2 top-24 z-40 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 border border-lux-champagne bg-lux-surface p-4 font-lux-body text-[14px] leading-relaxed text-lux-ivory shadow-2xl">
+        <div role="alert" className="fixed left-1/2 top-24 z-40 max-sm:bottom-24 max-sm:top-auto flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 border border-lux-champagne bg-lux-surface p-4 font-lux-body text-[14px] leading-relaxed text-lux-ivory shadow-2xl">
           <VideoOff size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-lux-champagne" />
           <span className="min-w-0 flex-1 break-words">{cameraProblem}</span>
           <button type="button" aria-label="Close" onClick={() => setCameraNote(false)} className="-m-2 grid h-10 w-10 shrink-0 place-items-center text-lux-taupe hover:text-lux-ivory">
@@ -534,14 +530,14 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
       )}
 
       {hiddenForThem && !failed && cameraOn && !keepOpen && !certOpen && (
-        <div role="alert" className="fixed left-1/2 top-24 z-40 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 border border-lux-champagne bg-lux-surface p-4 font-lux-body text-[14px] leading-relaxed text-lux-ivory shadow-2xl">
+        <div role="alert" className="fixed left-1/2 top-24 z-40 max-sm:bottom-24 max-sm:top-auto flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 border border-lux-champagne bg-lux-surface p-4 font-lux-body text-[14px] leading-relaxed text-lux-ivory shadow-2xl">
           <ShieldAlert size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-lux-champagne" />
           <span className="min-w-0 flex-1">
             Your video is blurred for {person.name}. The safety check thinks it may show nudity. If that’s a mistake, put your face in the middle of the picture and it will clear by itself.
           </span>
         </div>
       )}
-      {session.callId === 'preview' && <SafetyDevPanel safety={safety} />}
+      {session.callId === 'preview' && <SafetyDevPanel safety={safety} compact={phone} />}
 
       <ReportDialog
         open={reportOpen}
@@ -673,7 +669,110 @@ export const LiveCall: React.FC<LiveCallProps> = ({ session, remoteRef, entering
     );
   }
 
-  /* ── Phones: WhatsApp-style. Their video fills the screen, your camera floats, the Playground is a bottom sheet. ── */
+  /* ── Phones: both faces side by side, the Playground under them, controls at the bottom. ── */
+  if (phone) {
+    const tile = 'relative isolate min-w-0 overflow-hidden border bg-lux-surface';
+    const shade = 'pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-[linear-gradient(to_top,color-mix(in_srgb,var(--lux-onyx)_80%,transparent),transparent)]';
+    const nameplate = 'pointer-events-none absolute inset-x-3 bottom-2.5 flex items-center gap-1.5 font-lux-display text-[1.05rem] italic leading-tight text-lux-ivory';
+    return (
+      <div
+        className="relative isolate flex h-dvh flex-col gap-2 overflow-hidden px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.25rem,env(safe-area-inset-top))] font-lux-body text-lux-ivory antialiased"
+        style={{ background: 'radial-gradient(80% 45% at 100% 100%, color-mix(in srgb, var(--lux-oxblood) 70%, transparent), transparent 70%), var(--lux-onyx)' }}
+      >
+        {styles}
+
+        {/* Time left, what you matched on, report */}
+        <header className="flex h-11 shrink-0 items-center justify-between gap-3 pl-1" style={enter(400, 'translateY(-10px)')}>
+          <div className="flex items-center gap-2.5" role="timer" aria-label={`${timeLeft} left`}>
+            <LiveMark />
+            <span key={lastSeconds ? secondsLeft : 'calm'} className={`font-lux-display text-[1.35rem] italic leading-none tabular-nums ${lastSeconds ? 'lux-pop text-lux-garnet-light' : 'text-lux-ivory'}`}>
+              {timeLeft}
+            </span>
+          </div>
+          <span className="min-w-0 truncate text-[13px] text-lux-champagne">{person.tag}</span>
+          <button
+            type="button"
+            onClick={openReport}
+            aria-label="Report"
+            title="Report"
+            className="-mr-2 grid h-11 w-11 shrink-0 place-items-center text-lux-taupe transition-colors hover:text-lux-champagne focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-4 focus-visible:outline-lux-champagne"
+          >
+            <Flag size={18} strokeWidth={1.5} />
+          </button>
+        </header>
+
+        {/* The two of you. On short phones the videos give up some height, so a whole debate card still fits (400px = the rest of the screen). */}
+        <div className="grid h-[clamp(130px,min(33dvh,calc(100dvh-400px)),300px)] shrink-0 grid-cols-2 gap-2">
+          <div ref={remoteRef} className={`${tile} border-lux-line`}>
+            {theirVideo}
+            <div className={shade} />
+            {protections && <div className="absolute left-2 top-2 z-[2]">{protections}</div>}
+            <div className={nameplate}>
+              <span className="truncate">{person.name}</span>
+            </div>
+          </div>
+
+          <div className={`${tile} border-lux-line-soft`} style={enter(150)}>
+            {stream && !failed && cameraOn ? (
+              <video autoPlay muted playsInline ref={(el) => showSelf(el, stream)} className="h-full w-full object-cover" style={{ transform: 'scaleX(-1)', ...selfStyle(6) }} />
+            ) : (
+              <div className="grid h-full w-full place-items-center">
+                <div className="flex flex-col items-center gap-2 px-3 pb-7 text-center">
+                  <div className="grid h-14 w-14 place-items-center rounded-full border border-lux-champagne bg-lux-oxblood font-lux-display text-[17px] italic text-lux-champagne">You</div>
+                  <span className="font-lux-label text-[11px] text-lux-taupe">{failed || !cameraOn ? 'Camera off' : 'Starting…'}</span>
+                </div>
+              </div>
+            )}
+            <div className={shade} />
+            {!revealed && !failed && cameraOn && stream && (
+              <button
+                type="button"
+                onClick={reveal}
+                aria-label="Reveal my face. They see you blurred."
+                className="absolute inset-x-2 top-2 flex h-11 items-center justify-center gap-1.5 border border-lux-champagne bg-lux-champagne px-1 font-lux-label text-[11px] text-lux-onyx transition-colors duration-300 active:bg-lux-champagne-soft focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne"
+              >
+                <Eye size={15} strokeWidth={1.5} className="shrink-0" /> Reveal my face
+              </button>
+            )}
+            <div className={nameplate}>
+              You {muted && <MicOff size={13} strokeWidth={1.5} className="text-lux-garnet-light" aria-label="Muted" />}
+            </div>
+          </div>
+        </div>
+
+        {/* Playground: always open. Filters open over it, so you can see your face while you pick. */}
+        <section aria-label="Playground" className="relative min-h-0 flex-1" style={enter(300, 'translateY(16px)')}>
+          {playground}
+          {filterTray && <div className="absolute inset-x-0 bottom-0 z-10">{filterTray}</div>}
+        </section>
+
+        <div className="flex shrink-0 items-center justify-center gap-4" style={enter(600, 'translateY(16px)')}>
+          <RoundButton label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted((m) => !m)} active={muted}>
+            {muted ? <MicOff size={20} strokeWidth={1.5} /> : <Mic size={20} strokeWidth={1.5} />}
+          </RoundButton>
+          <RoundButton label={cameraOn && !failed ? 'Turn camera off' : 'Turn camera on'} onClick={toggleCamera} active={!cameraOn || failed}>
+            {cameraOn && !failed ? <Video size={20} strokeWidth={1.5} /> : <VideoOff size={20} strokeWidth={1.5} />}
+          </RoundButton>
+          <RoundButton label="Funny filters" onClick={() => setFiltersOpen((o) => !o)} active={filter !== 'none'}>
+            <Smile size={20} strokeWidth={1.5} />
+          </RoundButton>
+          <button
+            type="button"
+            onClick={() => endCall('end')}
+            aria-label="End call"
+            title="End call"
+            className="grid h-12 w-12 place-items-center rounded-full bg-lux-garnet text-lux-ivory transition-colors duration-300 hover:bg-lux-garnet-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne"
+          >
+            <PhoneOff size={20} strokeWidth={1.5} />
+          </button>
+        </div>
+
+        {popups}
+      </div>
+    );
+  }
+
+  /* ── Tablets: WhatsApp-style. Their video fills the screen, your camera floats, the Playground is a bottom sheet. ── */
   return (
     <div className="relative isolate h-dvh overflow-hidden bg-lux-onyx font-lux-body text-lux-ivory antialiased">
       {styles}

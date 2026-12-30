@@ -28,7 +28,9 @@ export const RemoteVideo: React.FC<{
   blurFaces: boolean;
   safety: { status: SafetyStatus; blurred: boolean; showAnyway: () => void };
   onReport: () => void;
-}> = ({ videoRef, stream, name, connecting, problem, cameraOff, revealed, muted, blurFaces, safety, onReport }) => {
+  /** Small tile (phones): shorter notes that fit it. */
+  compact?: boolean;
+}> = ({ videoRef, stream, name, connecting, problem, cameraOff, revealed, muted, blurFaces, safety, onReport, compact = false }) => {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const el = videoRef.current;
@@ -67,37 +69,43 @@ export const RemoteVideo: React.FC<{
       />
       {covered && (
         <div className="absolute inset-0 grid place-items-center bg-lux-oxblood">
-          <div className="flex flex-col items-center gap-5 text-center">
-            <span className="font-lux-display text-6xl italic text-lux-champagne">{initials(name)}</span>
-            <span className="font-lux-label text-[12px] text-lux-taupe">{problem ?? (cameraOff ? 'Camera off' : connecting ? 'Connecting…' : 'No video from them yet')}</span>
+          <div className={`flex flex-col items-center px-3 text-center ${compact ? 'gap-2 pb-7' : 'gap-5'}`}>
+            <span className={`font-lux-display italic text-lux-champagne ${compact ? 'text-[2.6rem] leading-none' : 'text-6xl'}`}>{initials(name)}</span>
+            <span className={`font-lux-label text-lux-taupe ${compact ? 'text-[11px] leading-snug' : 'text-[12px]'}`}>{problem ?? (cameraOff ? 'Camera off' : connecting ? 'Connecting…' : 'No video from them yet')}</span>
           </div>
         </div>
       )}
       {!covered && (!revealed || status === 'checking') && (
         <div
           role="status"
-          className="absolute left-5 top-32 z-[1] flex items-center gap-2 border border-lux-line-soft bg-[color-mix(in_srgb,var(--lux-onyx)_60%,transparent)] px-3 py-1.5 font-lux-label text-[12px] text-lux-ivory backdrop-blur-md sm:left-7 sm:top-40 lg:left-auto lg:right-6 lg:top-6"
+          className={`absolute z-[1] flex items-center gap-2 border border-lux-line-soft bg-[color-mix(in_srgb,var(--lux-onyx)_60%,transparent)] font-lux-label text-lux-ivory backdrop-blur-md ${
+            compact ? 'left-2 top-2 px-2 py-1 text-[11px]' : 'left-5 top-32 px-3 py-1.5 text-[12px] sm:left-7 sm:top-40 lg:left-auto lg:right-6 lg:top-6'
+          }`}
         >
-          <EyeOff size={13} strokeWidth={1.5} className="text-lux-champagne" /> {revealed ? 'Revealing' : 'Not revealed yet'}
+          <EyeOff size={13} strokeWidth={1.5} className="text-lux-champagne" /> {revealed ? 'Revealing' : compact ? 'Blurred' : 'Not revealed yet'}
         </div>
       )}
       {!covered && revealed && safety.blurred && status !== 'checking' && (
         <div
           role="status"
-          className="absolute inset-0 z-[1] grid place-items-center bg-[color-mix(in_srgb,var(--lux-onyx)_60%,transparent)] px-6 text-center"
+          className={`absolute inset-0 z-[1] grid place-items-center bg-[color-mix(in_srgb,var(--lux-onyx)_60%,transparent)] text-center ${compact ? 'px-2 pb-6' : 'px-6'}`}
         >
           <div className="flex max-w-[19rem] flex-col items-center">
             <ShieldAlert size={26} strokeWidth={1.25} className="text-lux-champagne" />
-            <div className="mt-3 font-lux-display text-[1.6rem] italic leading-tight text-lux-ivory">{status === 'hidden' ? 'Hidden for your safety' : 'Video not checked'}</div>
-            <p className="mt-2 text-[14px] leading-relaxed text-lux-ivory">
+            <div className={`font-lux-display italic leading-tight text-lux-ivory ${compact ? 'mt-2 text-[1.1rem]' : 'mt-3 text-[1.6rem]'}`}>{status === 'hidden' ? 'Hidden for your safety' : 'Video not checked'}</div>
+            <p className={`text-lux-ivory ${compact ? 'mt-1 text-[12px] leading-snug' : 'mt-2 text-[14px] leading-relaxed'}`}>
               {status === 'hidden'
-                ? 'This may be nudity. The video comes back by itself once it looks fine.'
-                : 'The safety check doesn’t work on this device, so nudity can’t be blurred for you.'}
+                ? compact
+                  ? 'May be nudity. Comes back once it looks fine.'
+                  : 'This may be nudity. The video comes back by itself once it looks fine.'
+                : compact
+                  ? 'Nudity can’t be blurred on this device.'
+                  : 'The safety check doesn’t work on this device, so nudity can’t be blurred for you.'}
             </p>
             <button
               type="button"
               onClick={status === 'hidden' ? onReport : safety.showAnyway}
-              className={`${NOTE_BUTTON} mt-4 border-lux-champagne bg-lux-champagne text-lux-onyx hover:bg-transparent hover:text-lux-champagne`}
+              className={`${NOTE_BUTTON} ${compact ? 'mt-2' : 'mt-4'} border-lux-champagne bg-lux-champagne text-lux-onyx hover:bg-transparent hover:text-lux-champagne`}
             >
               {status === 'hidden' ? 'Report' : 'Show video'}
             </button>

@@ -1,7 +1,7 @@
 /** S7 · Optional: link public profile with consent */
 import React from 'react';
 import type { PublicProfilePlatform } from '../types';
-import { BottomActions, Button, Checkbox, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/lux';
+import { Accent, BottomActions, Button, Checkbox, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/lux';
 
 export interface LinkPublicProfileScreenProps {
   platform: PublicProfilePlatform | null;
@@ -44,8 +44,12 @@ export const LinkPublicProfileScreen: React.FC<LinkPublicProfileScreenProps> = (
       <StepHeader onBack={onBack} step={step} totalSteps={totalSteps} />
       <ScreenTitle
         eyebrow="Optional"
-        title="Link a public profile"
-        subtitle="Helps reviewers confirm you're real, so approval can be faster. Matches never see it."
+        title={
+          <>
+            Vouch for <Accent>yourself</Accent>.
+          </>
+        }
+        subtitle="Link a public profile and approval can be faster. Matches never see it."
       />
 
       <div className="flex flex-col gap-6">
