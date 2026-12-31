@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type { ApplicationStatus } from '../features/onboarding/types';
 import type { MemberProfile } from '../types';
 import { http, messageOf } from './api';
+import { session as saved } from './backend';
 import { listen, socket } from './realtime';
 
 export interface Me {
@@ -59,6 +60,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const update = useCallback((change: (m: Me) => Me) => setMe((m) => (m ? change(m) : m)), []);
   const signOut = useCallback(async () => {
     await http.post('/auth/logout');
+    saved.set(null);
     setMe(null);
   }, []);
 

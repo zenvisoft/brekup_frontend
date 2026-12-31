@@ -4,8 +4,14 @@
  */
 import { io, Socket } from 'socket.io-client';
 import type { DebatePrompt } from '../types';
+import { BACKEND, session } from './backend';
 
-export const socket: Socket = io({ autoConnect: false });
+export const socket: Socket = io(BACKEND, { autoConnect: false, auth: (send) => send({ token: session.get() }) });
+
+// The server could not reach its database just then: Socket.io does not try again by itself after a refusal.
+socket.on('connect_error', (e) => {
+  if (e.message === 'try-again') window.setTimeout(() => socket.connect(), 3000);
+});
 
 /** Subscribe; returns the unsubscribe function, so it can be returned from useEffect. */
 export const listen = (event: string, fn: (data: any) => void) => {

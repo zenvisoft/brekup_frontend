@@ -1,6 +1,7 @@
 /**
  * npm run tunnel: puts the app on a public https address through ngrok, so any phone or computer can use it.
- * Builds the app, serves the build and starts ngrok. The backend must already be running.
+ * Builds the app, serves the build and starts ngrok. The app calls the backend directly; its
+ * address is in src/services/backend.ts.
  */
 import { spawn } from 'node:child_process';
 import { build, preview } from 'vite';
@@ -12,10 +13,6 @@ const stop = (message) => {
   console.error(`\n  ${message}\n`);
   process.exit(1);
 };
-
-if (!(await json('http://localhost:4000/api/health'))?.ok) {
-  stop('The backend is not running. In another terminal:  cd ..\\brekup_backend  then  npm.cmd run dev');
-}
 
 console.log('\n  Building the app…');
 await build({ logLevel: 'error' });
@@ -53,7 +50,7 @@ console.log(`
 
   - Open that link on any device, on any network. The first time, ngrok shows a page: tap "Visit Site".
   - For Google sign-in there, add ${url} to "Authorized JavaScript origins" in Google Cloud.
-  - Keep this window and the backend window open. Press Ctrl + C to take the app offline.
+  - Keep this window open. Press Ctrl + C to take the app offline.
   - After changing code, stop this and run it again.
 `);
 void server;
