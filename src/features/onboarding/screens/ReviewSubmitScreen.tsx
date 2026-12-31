@@ -1,13 +1,12 @@
 /** S8 · Review and Submit Application */
 import React from 'react';
-import { AlertCircle, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import type { OnboardingDraft, OnboardingStep } from '../types';
-import { Banner, BottomActions, Button, Card, ScreenTitle, StepHeader, Tag, TextLink } from '../components/lux';
+import { Accent, BottomActions, Button, Card, ScreenTitle, StepHeader, Tag, TextLink } from '../components/lux';
 
 export interface ReviewSubmitScreenProps {
   draft: OnboardingDraft;
   submitting: boolean;
-  error: string | null;
   onEdit: (step: OnboardingStep) => void;
   onSubmit: () => void;
   onBack: () => void;
@@ -30,7 +29,6 @@ const Row: React.FC<{ label: string; value: React.ReactNode; onEdit?: () => void
 export const ReviewSubmitScreen: React.FC<ReviewSubmitScreenProps> = ({
   draft,
   submitting,
-  error,
   onEdit,
   onSubmit,
   onBack,
@@ -39,18 +37,23 @@ export const ReviewSubmitScreen: React.FC<ReviewSubmitScreenProps> = ({
 }) => (
   <>
     <StepHeader onBack={submitting ? undefined : onBack} step={step} totalSteps={totalSteps} />
-    <ScreenTitle eyebrow="Last step" title="Look good?" subtitle="Check your details before we send your application for review." />
+    <ScreenTitle
+      title={
+        <>
+          Looking <Accent>good</Accent>.
+        </>
+      }
+      subtitle="Give it a once-over, then it’s our turn."
+    />
 
     <div className="flex flex-col gap-4">
-      <div>
-        {draft.applicantType === 'invited' ? (
+      {draft.applicantType === 'invited' && (
+        <div>
           <Tag tone="gold">
             <Sparkles size={11} strokeWidth={1.5} /> Priority · invited{draft.invitedBy ? ` by ${draft.invitedBy}` : ''}
           </Tag>
-        ) : (
-          <Tag tone="neutral">Standard application</Tag>
-        )}
-      </div>
+        </div>
+      )}
 
       <Card>
         <Row label="Full name" value={draft.displayName} onEdit={() => onEdit('basic-profile')} />
@@ -67,12 +70,6 @@ export const ReviewSubmitScreen: React.FC<ReviewSubmitScreenProps> = ({
           onEdit={() => onEdit('link-public-profile')}
         />
       </Card>
-
-      {error && (
-        <Banner tone="error" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
-          {error}
-        </Banner>
-      )}
     </div>
 
     <BottomActions>

@@ -16,7 +16,7 @@ export interface WaitlistScreenProps {
   onToggleNotify: (key: keyof NotifyPreferences) => void;
 }
 
-const ERROR_COPY: Record<InviteCodeError, string> = {
+export const WAITLIST_CODE_COPY: Record<InviteCodeError, string> = {
   invalid: "That code doesn't exist.",
   used: 'That code has already been used.',
   expired: 'That code has expired.',
@@ -60,7 +60,7 @@ export const WaitlistScreen: React.FC<WaitlistScreenProps> = (p) => {
           <div className="flex items-end justify-between">
             <div>
               <span className="font-lux-label text-[12px] text-lux-taupe">Your position</span>
-              <p className="mt-2 font-lux-display text-6xl italic leading-none tracking-tight text-lux-champagne">
+              <p className="mt-2 font-lux-display text-6xl italic leading-none text-lux-champagne">
                 #{p.position.toLocaleString()}
               </p>
             </div>
@@ -79,7 +79,7 @@ export const WaitlistScreen: React.FC<WaitlistScreenProps> = (p) => {
             }}
             className="flex flex-col gap-3"
           >
-            <Field label="Got an invite code? Skip the line" htmlFor="waitlist-invite" error={p.inviteError ? ERROR_COPY[p.inviteError] : undefined}>
+            <Field label="Got an invite code? Skip the line" htmlFor="waitlist-invite">
               <TextInput
                 id="waitlist-invite"
                 value={p.inviteCode}
@@ -107,7 +107,7 @@ export const WaitlistScreen: React.FC<WaitlistScreenProps> = (p) => {
         </Card>
 
         {!p.notify.push && !p.notify.sms && !p.notify.email && (
-          <Banner tone="warning" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
+          <Banner icon={<AlertCircle size={18} strokeWidth={1.5} />}>
             With all notifications off, check back here to see when you're approved.
           </Banner>
         )}

@@ -24,7 +24,7 @@ export const OnboardingShell: React.FC<{ hero?: React.ReactNode; children: React
   <div className="relative min-h-dvh bg-lux-onyx font-lux-body text-lux-ivory antialiased selection:bg-lux-champagne selection:text-lux-onyx lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
     <Embers count={20} />
     {hero}
-    <main className="relative flex min-h-dvh flex-col lg:justify-center lg:border-l lg:border-lux-line">
+    <main className="relative flex min-h-dvh flex-col overflow-x-clip lg:justify-center lg:border-l lg:border-lux-line">
       <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] lg:max-w-[30rem] lg:flex-none lg:px-10 lg:py-16">
         {children}
       </div>
@@ -37,13 +37,48 @@ export const Wordmark: React.FC<{ className?: string }> = ({ className = '' }) =
   <img src="/onboarding/Logo-com.png" alt="Brekup.com" width={1481} height={306} className={`h-6 w-auto ${className}`} />
 );
 
+/**
+ * Progress as diamonds on a hairline, the same set as QueueAnimation on the review screen:
+ * filled for finished steps, a framed diamond for this one, outlines for the rest.
+ */
+const StepDiamonds: React.FC<{ step: number; total: number }> = ({ step, total }) => {
+  const now = step - 1;
+  // Centre of each diamond. The outer two are pulled in by half their width, so they line up with the text below.
+  const at = (i: number) => {
+    const inset = i === now ? 16 : 7;
+    return i === 0 ? `${inset}px` : i === total - 1 ? `calc(100% - ${inset}px)` : `${(i / (total - 1)) * 100}%`;
+  };
+  const diamond = (i: number, size: number, look: string) => (
+    <span className={`absolute top-1/2 block rotate-45 ${look}`} style={{ width: size, height: size, marginTop: -size / 2, marginLeft: -size / 2, left: at(i) }} />
+  );
+  return (
+    <div className="relative h-8" role="progressbar" aria-label="Application progress" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step} aria-valuetext={`Step ${step} of ${total}`}>
+      <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-lux-line" />
+      {/* The gold part grows from the last step to this one */}
+      <span className="lux-track absolute left-0 top-1/2 h-px origin-left bg-lux-champagne" style={{ width: at(now), ['--lux-track-from' as string]: now > 0 ? (now - 1) / now : 0 }} />
+      {Array.from({ length: total }, (_, i) => (
+        <React.Fragment key={i}>
+          {i === now ? (
+            <>
+              {diamond(i, 22, 'border border-lux-champagne bg-lux-onyx')}
+              {diamond(i, 8, 'lux-step-core bg-lux-champagne')}
+            </>
+          ) : (
+            diamond(i, 9, i < now ? 'border border-lux-champagne bg-lux-champagne' : 'border border-lux-taupe bg-lux-onyx')
+          )}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};
+
 export const StepHeader: React.FC<{
   onBack?: () => void;
   step?: number;
   totalSteps?: number;
   right?: React.ReactNode;
 }> = ({ onBack, step, totalSteps, right }) => (
-  <header className="flex flex-col gap-5 pb-8">
+  <header className="flex flex-col gap-3 pb-8">
     <div className="flex h-10 items-center justify-between">
       {onBack ? (
         <button
@@ -68,14 +103,7 @@ export const StepHeader: React.FC<{
       )}
     </div>
     {step && totalSteps ? (
-      <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={totalSteps} aria-valuenow={step}>
-        {Array.from({ length: totalSteps }).map((_, i) => (
-          <span
-            key={i}
-            className={`h-px flex-1 transition-colors duration-500 ${i < step ? 'bg-lux-champagne' : 'bg-lux-line-soft'}`}
-          />
-        ))}
-      </div>
+      <StepDiamonds step={step} total={totalSteps} />
     ) : null}
   </header>
 );
@@ -106,7 +134,7 @@ export const ScreenTitle: React.FC<{ eyebrow?: string; title: React.ReactNode; s
 
 /** Champagne serif italic for one accent word or phrase in a headline, e.g. <Accent>three minutes</Accent>. */
 export const Accent: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="font-lux-display normal-case italic tracking-[-0.02em] text-lux-champagne">{children}</span>
+  <span className="font-lux-display normal-case italic tracking-[0.005em] text-lux-champagne">{children}</span>
 );
 
 /** Thin horizontal champagne rule. */
@@ -189,19 +217,12 @@ export const Field: React.FC<{
   label: string;
   htmlFor?: string;
   hint?: React.ReactNode;
-  error?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ label, htmlFor, hint, error, children }) => (
+}> = ({ label, htmlFor, hint, children }) => (
   <div className="flex flex-col gap-2.5">
     <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
     {children}
-    {error ? (
-      <p role="alert" className="text-[13px] text-lux-garnet-light">
-        {error}
-      </p>
-    ) : hint ? (
-      <p className="text-[13px] text-lux-taupe">{hint}</p>
-    ) : null}
+    {hint && <p className="text-[13px] text-lux-taupe">{hint}</p>}
   </div>
 );
 
@@ -282,24 +303,13 @@ export const Chip: React.FC<{ selected: boolean; onClick: () => void; children: 
 
 /* ── Feedback ───────────────────────────────────────────────────────── */
 
-export const Banner: React.FC<{ tone: 'error' | 'success' | 'warning' | 'info'; children: React.ReactNode; icon?: React.ReactNode }> = ({
-  tone,
-  children,
-  icon,
-}) => {
-  const error = tone === 'error';
-  return (
-    <div
-      role={error ? 'alert' : 'status'}
-      className={`flex items-start gap-3 border-l-2 py-3 pl-4 pr-3 text-[14px] leading-relaxed text-lux-ivory ${
-        error ? 'border-lux-garnet-light bg-lux-oxblood' : 'border-lux-champagne bg-lux-surface'
-      }`}
-    >
-      {icon && <span className={`mt-0.5 shrink-0 ${error ? 'text-lux-garnet-light' : 'text-lux-champagne'}`}>{icon}</span>}
-      <div>{children}</div>
-    </div>
-  );
-};
+/** A quiet note in the page. Errors don't go here: use showError (components/common/ErrorToast). */
+export const Banner: React.FC<{ children: React.ReactNode; icon?: React.ReactNode }> = ({ children, icon }) => (
+  <div role="status" className="flex items-start gap-3 border-l-2 border-lux-champagne bg-lux-surface py-3 pl-4 pr-3 text-[14px] leading-relaxed text-lux-ivory">
+    {icon && <span className="mt-0.5 shrink-0 text-lux-champagne">{icon}</span>}
+    <div>{children}</div>
+  </div>
+);
 
 export type TagTone = 'gold' | 'garnet' | 'neutral';
 

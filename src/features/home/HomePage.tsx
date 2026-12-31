@@ -28,6 +28,13 @@ const LEAVE_MS = 650;
 
 const ZONE_ICON = { cobalt: BatteryLow, lime: Coffee, cherry: Zap } as const;
 
+/**
+ * Width of the dial. Phones: whatever height is left once the text and button have their share, so
+ * nothing sits under the browser's own toolbar. svh = the screen height with that toolbar showing.
+ * 396px = everything on the phone layout except the dial; update it if the spacing there changes.
+ */
+const DIAL_SIZE = '[--dial:min(74vw,320px)] max-sm:[--dial:clamp(140px,calc((100svh-396px)/0.97),min(74vw,320px))]';
+
 const greeting = () => {
   const h = new Date().getHours();
   return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
@@ -97,7 +104,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
   return (
     // overflow-hidden: the panel slides below the fold on exit; without clipping, the page would grow
     // for a moment and flash a scrollbar.
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex flex-1 flex-col overflow-hidden max-sm:-mt-4">
       <VibeBackdrop value={vibe} variant="lux" />
 
       {/* Exit: fade everything (nav included) to the call page's background, so the hand-over is seamless */}
@@ -120,7 +127,8 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
             {greeting()}
             {firstName ? `, ${firstName}` : ''}
           </Eyebrow>
-          <h1 className="mt-5 lux-title">
+          {/* Phones: sized so "What’s tonight’s" stays on one line. */}
+          <h1 className="mt-3 lux-title max-sm:!text-[min(8vw,2.1rem)] sm:mt-5">
             What’s tonight’s
             <br />
             <Accent>
@@ -131,7 +139,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
           <p className="mt-5 hidden max-w-md text-base leading-relaxed text-lux-taupe sm:block">
             Dial into your mood. We’ll find a real person on the same wavelength. No swiping. No audition.
           </p>
-          <p className="mt-4 flex items-center gap-3 font-lux-label text-[11px] text-lux-taupe sm:mt-5 sm:text-[12px]">
+          <p className="mt-3 flex items-center gap-3 font-lux-label text-[11px] text-lux-taupe sm:mt-5 sm:text-[12px]">
             <LiveDiamond />
             <span>
               <span className="tabular-nums text-lux-ivory">{online?.toLocaleString() ?? '…'}</span> {online === 1 ? 'member' : 'members'} in the lounge
@@ -141,7 +149,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
       </div>
 
       {/* What people argue about in here, drifting by. Wide screens have room for it beside the dial. */}
-      <DebateTicker debates={debates} className={`relative mt-9 transition-opacity duration-500 lg:hidden [@media(max-height:700px)]:hidden ${leaving ? 'opacity-0' : ''}`} />
+      <DebateTicker debates={debates} className={`relative mt-9 transition-opacity duration-500 lg:hidden [@media(max-height:700px)]:hidden max-sm:[@media(max-height:779px)]:hidden ${leaving ? 'opacity-0' : ''}`} />
 
       <div className="min-h-0 flex-1" />
 
@@ -149,7 +157,7 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
       <section
         ref={panelRef}
         aria-label="Vibe dial"
-        className="relative mt-44 pb-[max(1.75rem,env(safe-area-inset-bottom))]"
+        className={`relative mt-44 pb-[max(1.75rem,env(safe-area-inset-bottom))] max-sm:mt-[calc(var(--dial)*0.51+24px)] max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] ${DIAL_SIZE}`}
         // Slides with `top`, not `transform`: a transformed ancestor makes Chrome drop the glass's
         // backdrop blur for the whole animation. The page root clips it, so no scrollbar appears.
         style={{
@@ -161,9 +169,9 @@ export const HomePage: React.FC<HomePageProps> = ({ displayName, initialVibe = 5
         <DebateTicker debates={debates} className="absolute -top-14 right-0 hidden lg:left-[calc(max(0px,(100vw-72rem)/2)+25rem)] lg:block" />
 
         {/* Knob + mood on the left (under the hero text); Start matching on the right. Stacked on phones. */}
-        <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-7 px-5 sm:flex-row sm:items-end sm:justify-between sm:px-8">
-          <div className="flex w-[min(74vw,320px)] flex-col items-center self-center sm:self-start">
-            <div ref={humpRef} className="relative -mb-[calc(min(74vw,320px)*0.1)] -mt-[min(34vw,140px)] w-[min(74vw,320px)]">
+        <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-5 px-5 sm:flex-row sm:items-end sm:justify-between sm:gap-7 sm:px-8">
+          <div className="flex w-full flex-col items-center self-center sm:w-[--dial] sm:self-start">
+            <div ref={humpRef} className="relative -mb-[calc(var(--dial)*0.1)] -mt-[calc(var(--dial)*0.44)] w-[--dial] sm:-mt-[min(34vw,140px)]">
               <VibeKnob value={vibe} onChange={setVibe} onCommit={saveVibe} variant="lux" />
               {/* Arc end labels */}
               <span className="absolute bottom-[6%] left-0 hidden -translate-x-[30%] items-center gap-2 font-lux-label text-[12px] text-lux-taupe sm:flex">

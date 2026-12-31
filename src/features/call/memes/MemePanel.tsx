@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Archive, Check, Dices, Send } from 'lucide-react';
+import { showError } from '../../../components/common/ErrorToast';
 import { http, messageOf } from '../../../services/api';
 import type { CallSession } from '../../../services/realtime';
 import { fetchVault, stealPost } from '../../vault/vaultStore';
@@ -44,19 +45,20 @@ export interface MemePanelProps {
   /** Puts one on both screens. Resolves to a message when it could not be sent. */
   onDrop: (what: { post: Post } | { made: Pick<Meme, 'top' | 'bottom' | 'look'> }) => Promise<string | null>;
   onReact: (kind: number) => void;
+  /** Phones: smaller cards, so more fit under the two videos. */
+  compact?: boolean;
 }
 
 const label = 'font-lux-label text-[12px]';
 
-export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, shown, onDrop, onReact }) => {
+export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, shown, onDrop, onReact, compact = false }) => {
   const [view, setView] = useState<View>('drop');
   const [cat, setCat] = useState<Cat>('all');
   const [library, setLibrary] = useState<Post[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [stolen, setStolen] = useState<Set<string>>(new Set());
   useEffect(() => {
     // A new order every call, so the first row isn't always the same.
-    http.get<Post[]>('/feed').then((all) => setLibrary(shuffled(all.filter((p) => p.meme)))).catch((e) => setError(messageOf(e)));
+    http.get<Post[]>('/feed').then((all) => setLibrary(shuffled(all.filter((p) => p.meme)))).catch((e) => showError(messageOf(e), { title: 'Couldn’t load the memes' }));
   }, []);
   useEffect(() => {
     // Again on every visit: one may have been stolen straight from the video.
@@ -70,7 +72,7 @@ export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, show
     busy.current = true;
     window.setTimeout(() => (busy.current = false), 900);
     const problem = await onDrop(what);
-    setError(problem);
+    if (problem) showError(problem, { title: 'Meme not sent' });
     return problem === null;
   };
 
@@ -86,7 +88,7 @@ export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, show
   const steal = (id: string) =>
     stealPost(session.callId, id)
       .then(() => setStolen((s) => new Set(s).add(id)))
-      .catch((e) => setError(messageOf(e)));
+      .catch((e) => showError(messageOf(e), { title: 'Not stolen' }));
 
   const input = 'h-12 w-full border border-lux-line-soft bg-lux-onyx px-3.5 text-[16px] text-lux-ivory outline-none transition-colors placeholder:text-lux-taupe placeholder:opacity-60 focus:border-lux-champagne';
   const list = library.filter((p) => cat === 'all' || p.meme!.cat === cat);
@@ -107,9 +109,8 @@ export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, show
           badge={{ shown: shown.length ? <span key={shown.length} className="lux-pop font-lux-display text-[13px] italic tracking-normal text-lux-champagne">{shown.length}</span> : undefined }}
         />
       </div>
-      {error && <p role="alert" className="shrink-0 pt-3 text-center text-[13px] text-lux-garnet-light">{error}</p>}
 
-      <div key={view} className="lux-page min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div key={view} className={`lux-page min-h-0 flex-1 overflow-y-auto overflow-x-hidden ${compact ? 'pt-2.5' : 'pt-4'} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
         {view === 'drop' && (
           <>
             <div role="group" aria-label="Kind of meme" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -125,7 +126,7 @@ export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, show
                 </button>
               ))}
             </div>
-            <ul key={cat} className="lux-stagger grid grid-cols-2 gap-3 pb-2">
+            <ul key={cat} className={`lux-stagger grid pb-2 ${compact ? 'grid-cols-3 gap-2' : 'grid-cols-2 gap-3'}`}>
               {list.map((p) => (
                 <li key={p.id}>
                   <button
@@ -156,7 +157,7 @@ export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, show
               }
             }}
           >
-            <div className="relative mx-auto w-full max-w-[13rem]">
+            <div className={`relative mx-auto w-full ${compact ? 'max-w-[8.5rem]' : 'max-w-[13rem]'}`}>
               <div key={spin} className={spin ? 'lux-spin-in' : ''}>
                 <MemeCard meme={{ top: top || (empty ? idea[0] : ''), bottom: bottom || (empty ? idea[1] : ''), look }} />
               </div>
@@ -225,7 +226,7 @@ export const MemePanel: React.FC<MemePanelProps> = ({ partnerName, session, show
       </div>
 
       {/* Always at hand: a reaction needs no meme */}
-      <ReactionBar onReact={onReact} className="mt-2 shrink-0 border-t border-lux-line-soft pt-2" />
+      <ReactionBar onReact={onReact} className={`shrink-0 border-t border-lux-line-soft ${compact ? 'pt-1' : 'mt-2 pt-2'}`} />
     </div>
   );
 };

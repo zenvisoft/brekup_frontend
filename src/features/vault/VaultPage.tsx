@@ -28,10 +28,11 @@ import {
 import type { AppPage } from '../shell/TopNav';
 import { FluidGlow } from '../call/FluidGlow';
 import { Popup } from '../call/Popup';
-import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
+import { Accent, Button, Eyebrow, TextLink } from '../onboarding/components/lux';
 import { MemeCard } from '../call/memes/MemeCard';
 import { type Source, SOURCES } from '../call/posts';
 import { Watermark } from '../../components/common/Watermark';
+import { showError } from '../../components/common/ErrorToast';
 import { http, messageOf } from '../../services/api';
 import { useSession } from '../../services/session';
 import { fetchVault, releaseItem, VAULT_CAPACITY, type VaultItem } from './vaultStore';
@@ -128,13 +129,20 @@ export interface VaultPageProps {
 export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
   const [items, setItems] = useState<Loot[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setLoading(true);
+    setFailed(false);
     fetchVault()
       .then(setItems)
-      .catch((e) => setError(messageOf(e)))
+      .catch((e) => {
+        setFailed(true);
+        showError(messageOf(e), { title: 'Couldn’t open the vault', action: { label: 'Try again', run: load } });
+      })
       .finally(() => setLoading(false));
-  }, []);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, []);
   const [sort, setSort] = useState<Sort>('new');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -163,7 +171,7 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
     setOpenId(null);
     releaseItem(id)
       .then(() => setItems((all) => all.filter((i) => i.id !== id)))
-      .catch((e) => setError(messageOf(e)));
+      .catch((e) => showError(messageOf(e), { title: 'Not released' }));
   };
 
   const enter = (i: number) => ({ animation: `luxVaultIn 800ms ${EASE} ${i * 80}ms both` });
@@ -306,9 +314,10 @@ export const VaultPage: React.FC<VaultPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* ── The loot ───────────────────────────────────────────── */}
-        {error && <p role="alert" className="text-sm text-lux-garnet-light">{error}</p>}
-        {loading || (error && count === 0) ? (
-          loading && <p className="py-16 text-center font-lux-label text-[12px] text-lux-taupe">Opening the vault…</p>
+        {loading || failed ? (
+          <p className="py-16 text-center font-lux-label text-[12px] text-lux-taupe">
+            {failed ? <TextLink onClick={load}>Open the vault</TextLink> : 'Opening the vault…'}
+          </p>
         ) : shown.length === 0 ? (
           <Panel className="flex flex-col items-center px-6 py-16 text-center">
             <span className="relative grid h-16 w-16 place-items-center">
@@ -382,18 +391,16 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
   const titleId = useId();
   const [mode, setMode] = useState<'view' | 'send' | 'release'>('view');
   const [sentTo, setSentTo] = useState<Set<string>>(new Set());
-  const [friends, setFriends] = useState<{ id: string; handle: string }[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [friends, setFriends] = useState<{ id: string; handle: string }[] | null>(null); // null until loaded
   const { me } = useSession();
   useEffect(() => {
-    if (mode === 'send') http.get<{ id: string; handle: string }[]>('/me/rolodex').then(setFriends).catch((e) => setError(messageOf(e)));
+    if (mode === 'send') http.get<{ id: string; handle: string }[]>('/me/rolodex').then(setFriends).catch((e) => showError(messageOf(e), { title: 'Couldn’t load your friends' }));
   }, [mode]);
 
   // Fresh state for each meme opened.
   useEffect(() => {
     setMode('view');
     setSentTo(new Set());
-    setError(null);
   }, [item?.id]);
 
   // Keep the last item around while the popup animates closed.
@@ -404,11 +411,10 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
   if (!shown) return null;
 
   const send = (friendId: string) => {
-    setError(null);
     http
       .post(`/rolodex/${friendId}/drops`, { kind: 'meme', vaultId: shown.id })
       .then(() => setSentTo((s) => new Set(s).add(friendId)))
-      .catch((e) => setError(messageOf(e)));
+      .catch((e) => showError(messageOf(e), { title: 'Not sent' }));
   };
 
   return (
@@ -467,10 +473,9 @@ const LootDialog: React.FC<{ item: Loot | null; onClose: () => void; onRelease: 
             </button>
           </div>
           <p className="mt-1 text-[12px] text-lux-taupe">Your Rolodex only. It arrives anonymously, like everything else here.</p>
-          {error && <p role="alert" className="mt-3 text-[13px] text-lux-garnet-light">{error}</p>}
-          {!error && friends.length === 0 && <p className="mt-4 text-[13px] text-lux-taupe">Nobody in your Rolodex yet. Keep in touch with someone after a call first.</p>}
+          {friends?.length === 0 && <p className="mt-4 text-[13px] text-lux-taupe">Nobody in your Rolodex yet. Keep in touch with someone after a call first.</p>}
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            {friends.map(({ id, handle: who }) => {
+            {friends?.map(({ id, handle: who }) => {
               const sent = sentTo.has(id);
               return (
                 <li key={id}>

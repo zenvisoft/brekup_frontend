@@ -1,7 +1,8 @@
 /** S5 · Basic Profile: display name, languages, interests */
 import React from 'react';
 import { Avatar } from '../../../components/common/Avatar';
-import { BottomActions, Button, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/lux';
+import { Accent, BottomActions, Button, Chip, Field, ScreenTitle, StepHeader, TextInput } from '../components/lux';
+import { showError } from '../../../components/common/ErrorToast';
 
 export interface BasicProfileScreenProps {
   /** Full name. */
@@ -43,18 +44,28 @@ export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
   totalSteps,
 }) => {
   const name = displayName.trim();
-  const nameError =
-    name.length > 0 && name.length < NAME_MIN ? `At least ${NAME_MIN} characters.` : undefined;
-  const canSubmit =
-    name.length >= NAME_MIN && languages.length > 0 && interests.length >= INTERESTS_MIN;
+  const nameShort = name.length < NAME_MIN;
+  const [asked, setAsked] = React.useState(false);
+
+  // Continue always works: if something is missing, a toast says what.
+  const submit = () => {
+    setAsked(true);
+    if (nameShort) showError(`Enter your full name, at least ${NAME_MIN} characters.`, { title: 'Add your name', focus: 'display-name' });
+    else if (!languages.length) showError('Pick at least one language you can chat in.', { title: 'Add a language' });
+    else if (interests.length < INTERESTS_MIN) showError(`Pick at least ${INTERESTS_MIN} interests. You have ${interests.length} so far.`, { title: 'A few more interests' });
+    else onSubmit();
+  };
 
   return (
     <>
       <StepHeader onBack={onBack} step={step} totalSteps={totalSteps} />
       <ScreenTitle
-        eyebrow="About you"
-        title="The basics"
-        subtitle="Your full name and photo are just for us. Matches see a username: your first name and a few letters, like Riya-KXQM."
+        title={
+          <>
+            So, what’s your <Accent>deal</Accent>?
+          </>
+        }
+        subtitle="Matches see a username, like Riya-KXQM. Never your full name."
       />
 
       <div className="flex flex-col gap-8">
@@ -63,16 +74,11 @@ export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
             <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border border-lux-champagne bg-lux-oxblood">
               <Avatar src={picture} name={displayName} className="text-[22px]" />
             </span>
-            <span className="text-[14px] leading-relaxed text-lux-taupe">Your Google photo. Only you and our reviewers see it.</span>
+            <span className="text-[14px] leading-relaxed text-lux-taupe">Your Google photo. For our reviewers’ eyes only.</span>
           </div>
         )}
 
-        <Field
-          label="Full name"
-          htmlFor="display-name"
-          error={nameError}
-          hint={`${name.length}/${NAME_MAX} · First and last name`}
-        >
+        <Field label="Full name" htmlFor="display-name">
           <TextInput
             id="display-name"
             value={displayName}
@@ -80,11 +86,11 @@ export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
             autoComplete="name"
             placeholder="e.g. Riya Sharma"
             onChange={(e) => onDisplayNameChange(e.target.value)}
-            invalid={!!nameError}
+            invalid={asked && nameShort}
           />
         </Field>
 
-        <Field label="Languages you can chat in" hint="We match you with people who share at least one.">
+        <Field label="Languages you can chat in">
           <div className="flex flex-wrap gap-2">
             {languageOptions.map((l) => (
               <Chip key={l} selected={languages.includes(l)} onClick={() => onToggleLanguage(l)}>
@@ -94,7 +100,7 @@ export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
           </div>
         </Field>
 
-        <Field label={`Interests · ${interests.length}/${INTERESTS_MAX}`} hint={`Pick ${INTERESTS_MIN} to ${INTERESTS_MAX}. They seed your first conversation prompts.`}>
+        <Field label={`Interests · ${interests.length}/${INTERESTS_MAX}`} hint={`Pick ${INTERESTS_MIN} to ${INTERESTS_MAX}. They’ll break the ice for you.`}>
           <div className="flex flex-wrap gap-2">
             {interestOptions.map((i) => {
               const selected = interests.includes(i);
@@ -114,7 +120,7 @@ export const BasicProfileScreen: React.FC<BasicProfileScreenProps> = ({
       </div>
 
       <BottomActions>
-        <Button onClick={onSubmit} disabled={!canSubmit}>
+        <Button onClick={submit}>
           Continue
         </Button>
       </BottomActions>

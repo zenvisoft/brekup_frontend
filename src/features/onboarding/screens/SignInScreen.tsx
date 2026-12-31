@@ -3,9 +3,12 @@
  * just the two ways in. Someone without an account is pointed to sign-up instead of getting one by accident.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Smartphone } from 'lucide-react';
-import { Accent, Banner, Button, Eyebrow, Field, Seal, TextInput, TextLink } from '../components/lux';
+import { ArrowLeft, Smartphone } from 'lucide-react';
+import { Accent, Button, Eyebrow, Field, Seal, TextInput, TextLink } from '../components/lux';
+import { showError } from '../../../components/common/ErrorToast';
 import { GoogleMark } from '../components/GoogleMark';
+
+export const PHONE_HELP = 'Enter your full number with the country code, like +91 98765 43210.';
 
 export interface SignInScreenProps {
   onBack: () => void;
@@ -14,13 +17,10 @@ export interface SignInScreenProps {
   onPhoneChange: (v: string) => void;
   onSendCode: () => void;
   loading: 'send-otp' | 'google' | 'apple' | 'verify-otp' | null;
-  error: string | null;
-  /** They proved who they are, but there is no account. */
-  noAccount: boolean;
   onApply: () => void;
 }
 
-export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onGoogle, phone, onPhoneChange, onSendCode, loading, error, noAccount, onApply }) => {
+export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onGoogle, phone, onPhoneChange, onSendCode, loading, onApply }) => {
   const [byPhone, setByPhone] = useState(false);
   const [asked, setAsked] = useState(false);
   const short = phone.replace(/\D/g, '').length < 10;
@@ -72,11 +72,13 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onGoogle, ph
             onSubmit={(e) => {
               e.preventDefault();
               setAsked(true);
-              if (!short && !busy) onSendCode();
+              if (busy) return;
+              if (short) showError(PHONE_HELP, { title: 'Check your phone number', focus: 'signin-phone' });
+              else onSendCode();
             }}
           >
             <div ref={box}>
-              <Field label="Phone number" htmlFor="signin-phone" error={asked && short ? 'Enter your full number with the country code, like +91 98765 43210.' : undefined}>
+              <Field label="Phone number" htmlFor="signin-phone">
                 <TextInput id="signin-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} invalid={asked && short} onChange={(e) => onPhoneChange(e.target.value)} />
               </Field>
             </div>
@@ -84,20 +86,6 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onGoogle, ph
               Text me a code
             </Button>
           </form>
-        )}
-      </div>
-
-      <div className="mt-6 w-full text-left empty:hidden">
-        {noAccount ? (
-          <Banner tone="info" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
-            There’s no account here yet. If you joined another way, try that one. New to Brekup.com? <TextLink onClick={onApply}>Apply to join</TextLink>
-          </Banner>
-        ) : (
-          error && (
-            <Banner tone="error" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
-              {error}
-            </Banner>
-          )
         )}
       </div>
 

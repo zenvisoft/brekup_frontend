@@ -38,6 +38,8 @@ export interface PlaygroundProps {
   memes: Pick<MemePanelProps, 'shown' | 'onDrop' | 'onReact'>;
   /** Both of you voted on a debate (feeds the Breakup Certificate). */
   onDebate?: (debate: Debate) => void;
+  /** Phones: always open under the two videos, so one row of tabs and games that fill the room there is. */
+  compact?: boolean;
 }
 
 type Tab = 'together' | 'memes';
@@ -50,6 +52,13 @@ type Game = 'icebreaker' | 'thisorthat';
 const GAMES: { id: Game; label: string }[] = [
   { id: 'icebreaker', label: 'Icebreaker' },
   { id: 'thisorthat', label: 'This or that' },
+];
+
+/** Phones: everything in one row. */
+const FLAT: { id: Game | 'memes'; label: string }[] = [
+  { id: 'icebreaker', label: 'Debate' },
+  { id: 'thisorthat', label: 'This or that' },
+  { id: 'memes', label: 'Memes' },
 ];
 
 /** Champagne diamonds that scatter from the middle of the parent: the "you matched" flourish. */
@@ -80,7 +89,7 @@ const Sparkle: React.FC = () => {
   );
 };
 
-export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, memes, onDebate }) => {
+export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, memes, onDebate, compact = false }) => {
   const [tab, setTab] = useState<Tab>('together');
   const [game, setGame] = useState<Game>('icebreaker');
   const [pairIdx, setPairIdx] = useState(0);
@@ -115,7 +124,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
   }, [session, pairIdx]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className={`flex h-full min-h-0 flex-col ${compact ? 'gap-2' : 'gap-4'}`}>
       <style>{`
         @keyframes brkPlayIn { from { opacity: 0; transform: translateX(16px) } to { opacity: 1; transform: none } }
         @keyframes brkFadeUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
@@ -125,29 +134,45 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
       `}</style>
 
       <div className="brk-fun shrink-0" style={{ animation: `brkPlayIn 600ms ${EASE} both` }}>
-        <HairlineTabs<Tab> items={TABS} value={tab} onChange={setTab} label="Playground" idPrefix="brk-tab" />
+        {compact ? (
+          <HairlineTabs<Game | 'memes'>
+            items={FLAT}
+            value={tab === 'memes' ? 'memes' : game}
+            onChange={(id) => {
+              setTab(id === 'memes' ? 'memes' : 'together');
+              if (id !== 'memes') setGame(id);
+            }}
+            label="Playground"
+            idPrefix="brk-game"
+            size="md"
+          />
+        ) : (
+          <HairlineTabs<Tab> items={TABS} value={tab} onChange={setTab} label="Playground" idPrefix="brk-tab" />
+        )}
       </div>
 
       {/* Both panels stay mounted so a half-played round survives a tab switch. */}
       <div
         role="tabpanel"
-        id="brk-tabpanel-memes"
-        aria-labelledby="brk-tab-memes"
+        id={compact ? 'brk-gamepanel-memes' : 'brk-tabpanel-memes'}
+        aria-labelledby={compact ? 'brk-game-memes' : 'brk-tab-memes'}
         className={`${tab === 'memes' ? '' : 'hidden'} min-h-0 flex-1`}
       >
-        <MemePanel session={session} partnerName={partnerName} {...memes} />
+        <MemePanel session={session} partnerName={partnerName} compact={compact} {...memes} />
       </div>
 
       <div
-        role="tabpanel"
+        role={compact ? undefined : 'tabpanel'}
         id="brk-tabpanel-together"
-        aria-labelledby="brk-tab-together"
+        aria-labelledby={compact ? undefined : 'brk-tab-together'}
         className={`${tab === 'together' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col gap-3`}
       >
         {/* Game picker; one game at a time, so nothing needs scrolling */}
-        <div className="mx-auto w-full max-w-[16rem] shrink-0">
-          <HairlineTabs<Game> items={GAMES} value={game} onChange={setGame} label="Games" idPrefix="brk-game" size="sm" />
-        </div>
+        {!compact && (
+          <div className="mx-auto w-full max-w-[16rem] shrink-0">
+            <HairlineTabs<Game> items={GAMES} value={game} onChange={setGame} label="Games" idPrefix="brk-game" size="sm" />
+          </div>
+        )}
 
         {/* Both games stay mounted so switching keeps your place. */}
         <div
@@ -156,7 +181,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
           aria-labelledby="brk-game-icebreaker"
           className={`${game === 'icebreaker' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col justify-center overflow-y-auto overflow-x-hidden pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
         >
-          <IcebreakerDeck session={session} partnerName={partnerName} onDebate={onDebate} />
+          <IcebreakerDeck session={session} partnerName={partnerName} onDebate={onDebate} compact={compact} />
         </div>
 
         <div
@@ -165,10 +190,12 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
           aria-labelledby="brk-game-thisorthat"
           className={`${game === 'thisorthat' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col justify-center overflow-y-auto overflow-x-hidden px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
         >
-          <p className="mb-6 text-center font-lux-display text-[1.6rem] uppercase leading-none tracking-[-0.03em]">
-            Quick, <span className="normal-case italic text-lux-champagne">pick one</span>.
-          </p>
-          <div key={pairIdx} className="brk-fun relative grid grid-cols-2 gap-3" style={{ animation: `brkFadeUp 500ms ${EASE} both` }}>
+          {!compact && (
+            <p className="mb-6 text-center font-lux-display text-[1.6rem] uppercase leading-tight tracking-[0.01em]">
+              Quick, <span className="normal-case italic text-lux-champagne">pick one</span>.
+            </p>
+          )}
+          <div key={pairIdx} className={`brk-fun relative grid grid-cols-2 gap-3 ${compact ? 'max-h-[16rem] min-h-[8.5rem] flex-1 grid-rows-1' : ''}`} style={{ animation: `brkFadeUp 500ms ${EASE} both` }}>
             {pair.map((label, i) => {
               const picked = mine === i;
               const theyPicked = theirs === i;
@@ -179,7 +206,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
                   onClick={() => pick(i)}
                   disabled={mine !== null}
                   aria-pressed={picked}
-                  className={`relative flex aspect-[4/5] flex-col items-center justify-center border px-2 transition-[border-color,background-color,opacity] duration-500 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne ${
+                  className={`relative flex ${compact ? '' : 'aspect-[4/5]'} flex-col items-center justify-center border px-2 transition-[border-color,background-color,opacity] duration-500 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-lux-champagne ${
                     picked ? 'border-lux-champagne bg-lux-oxblood' : 'border-lux-line-soft enabled:hover:border-lux-line'
                   }`}
                   style={{ opacity: mine !== null && !picked && !theyPicked ? 0.45 : 1 }}
@@ -187,7 +214,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
                   <span className="pointer-events-none absolute inset-2 border border-lux-line-soft" aria-hidden="true" />
                   <span className="font-lux-label text-[11px] text-lux-taupe">{i === 0 ? 'This' : 'That'}</span>
                   <span className={`mt-3 font-lux-display text-[1.9rem] italic leading-none ${picked ? 'text-lux-champagne' : 'text-lux-ivory'}`}>{label}</span>
-                  <span className="mt-4 flex min-h-[22px] flex-wrap justify-center gap-1.5">
+                  <span className={`${compact ? 'mt-2.5' : 'mt-4'} flex min-h-[22px] flex-wrap justify-center gap-1.5`}>
                     {picked && <span className="border border-lux-champagne px-1.5 py-0.5 font-lux-label text-[11px] text-lux-champagne">You</span>}
                     {theyPicked && (
                       <span
@@ -208,7 +235,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
             </span>
             {theirs !== null && theirs === mine && <Sparkle />}
           </div>
-          <div className="mt-6 flex min-h-[40px] flex-col items-center gap-4 text-center">
+          <div className={compact ? 'flex h-14 shrink-0 items-center justify-center gap-4 text-center' : 'mt-6 flex min-h-[40px] flex-col items-center gap-4 text-center'}>
             <span key={`${mine}-${theirs}`} className="brk-fun font-lux-label text-[12px] text-lux-taupe" style={{ animation: `brkFadeUp 400ms ${EASE} both` }}>
               {mine === null
                 ? 'They pick too'

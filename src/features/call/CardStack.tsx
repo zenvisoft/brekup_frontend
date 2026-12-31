@@ -29,6 +29,13 @@ const N = DECK.length;
 const OFFSET_Y = 12; // px each card behind sits higher
 const SCALE_STEP = 0.055;
 
+/**
+ * Card width. Phones: whatever height is left once the text below has its share, so nothing sits under
+ * the browser's own toolbar. svh = the screen height with that toolbar showing.
+ * 364px = everything on the phone search screen except the card; update it if CallPage's spacing changes.
+ */
+const CARD_SIZE = '[--card:min(270px,66vw)] max-sm:[--card:clamp(120px,calc((100svh-364px)*0.75),min(270px,66vw))]';
+
 /** Resting transform for a card `p` places behind the front one. */
 const restTransform = (p: number) => `translateY(${-p * OFFSET_Y}px) scale(${1 - p * SCALE_STEP})`;
 const restFilter = (p: number) => `brightness(${1 - p * 0.18})`;
@@ -48,7 +55,7 @@ export const CardStack: React.FC<CardStackProps> = ({ step, match, color }) => {
   const matched = match !== null;
   return (
 
-  <div className="relative mx-auto aspect-[3/4] w-[min(270px,66vw)]" style={{ marginTop: (N - 1) * OFFSET_Y }}>
+  <div className={`relative mx-auto aspect-[3/4] w-[--card] ${CARD_SIZE}`} style={{ marginTop: (N - 1) * OFFSET_Y }}>
     <style>{`
       /* Two identical copies so the animation restarts every step (name alternates by parity). */
       @keyframes luxToBackA {
@@ -119,7 +126,7 @@ export const CardStack: React.FC<CardStackProps> = ({ step, match, color }) => {
         >
           <div className="grid h-full w-full select-none place-items-center bg-lux-oxblood pb-[22%]">
             <span aria-hidden="true" className="absolute left-1/2 top-[39%] h-[46%] -translate-x-1/2 -translate-y-1/2 rotate-45 border border-lux-line" style={{ aspectRatio: '1 / 1' }} />
-            <span aria-hidden="true" className="relative font-lux-display text-7xl italic text-lux-champagne">
+            <span aria-hidden="true" className="relative font-lux-display text-[calc(var(--card)*0.267)] leading-none italic text-lux-champagne">
               {isFront && match ? initials(match.name) : '?'}
             </span>
           </div>
@@ -132,9 +139,9 @@ export const CardStack: React.FC<CardStackProps> = ({ step, match, color }) => {
           {/* Inner hairline frame */}
           <div className={`pointer-events-none absolute inset-2.5 border transition-colors duration-700 ${isFront ? 'border-lux-line' : 'border-transparent'}`} />
 
-          <figcaption className="absolute inset-x-0 bottom-0 p-6">
-            <div className="font-lux-display text-[2rem] italic leading-none text-lux-ivory">{person.name}</div>
-            <div className="mt-3 font-lux-label text-[12px] text-lux-champagne">{person.tag}</div>
+          <figcaption className="absolute inset-x-0 bottom-0 p-[min(1.5rem,calc(var(--card)*0.1))]">
+            <div className="font-lux-display text-[calc(var(--card)*0.1185)] italic leading-none text-lux-ivory">{person.name}</div>
+            <div className="mt-2 font-lux-label text-[11px] text-lux-champagne sm:mt-3 sm:text-[12px]">{person.tag}</div>
           </figcaption>
 
           {isFront && matched && (

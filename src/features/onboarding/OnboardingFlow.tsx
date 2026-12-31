@@ -20,13 +20,14 @@ import type {
 } from './types';
 import * as api from '../../services/onboarding/onboardingService';
 import { ApiError, messageOf } from '../../services/api';
+import { focusField, hideError, showError } from '../../components/common/ErrorToast';
 import { askGoogle, prepareGoogle } from '../../services/google';
 import { COMMUNITY_RULES, COMMUNITY_RULES_VERSION, INTEREST_OPTIONS, LANGUAGE_OPTIONS } from '../../constants/onboardingOptions';
 import { OnboardingShell } from './components/lux';
 import { HeroPanel } from './components/HeroPanel';
 import { DevScenarioPanel } from './components/DevScenarioPanel';
 import { SplashScreen } from './screens/SplashScreen';
-import { GetStartedScreen, GetStartedLoading, GetStartedPhase } from './screens/GetStartedScreen';
+import { GetStartedScreen, INVITE_ERROR_COPY, GetStartedLoading, GetStartedPhase } from './screens/GetStartedScreen';
 import { OtpScreen } from './screens/OtpScreen';
 import { SignInScreen } from './screens/SignInScreen';
 import { BasicProfileScreen, INTERESTS_MAX } from './screens/BasicProfileScreen';
@@ -35,7 +36,7 @@ import { LinkPublicProfileScreen } from './screens/LinkPublicProfileScreen';
 import { ReviewSubmitScreen } from './screens/ReviewSubmitScreen';
 import { UnderReviewScreen } from './screens/UnderReviewScreen';
 import { IdVerificationScreen } from './screens/IdVerificationScreen';
-import { WaitlistScreen } from './screens/WaitlistScreen';
+import { WAITLIST_CODE_COPY, WaitlistScreen } from './screens/WaitlistScreen';
 import { RejectedScreen } from './screens/RejectedScreen';
 import { BlockedScreen } from './screens/BlockedScreen';
 import { ExistingAccountScreen } from './screens/ExistingAccountScreen';
@@ -100,6 +101,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
     window.scrollTo({ top: 0 });
   }, [step]);
 
+  // An error about the last screen makes no sense on this one.
+  useEffect(() => hideError, [step]);
+
   const back = useCallback(() => {
     setForward(false);
     setHistory((h) => {
@@ -116,7 +120,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   /* ── Step 1 · Get started (FigJam S2 invite + S3 age gate + S4 identity) ── */
   const [gsPhase, setGsPhase] = useState<GetStartedPhase>('details');
   const [gsLoading, setGsLoading] = useState<GetStartedLoading>(null);
-  const [gsError, setGsError] = useState<string | null>(null);
+  const [otpWrong, setOtpWrong] = useState(false);
 
   // Invite code
   const [inviteValidating, setInviteValidating] = useState(false);
@@ -141,12 +145,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
     if (inviteAccepted) return true;
     setInviteValidating(true);
     setInviteError(null);
-    setGsError(null);
     let res;
     try {
       res = await api.validateInviteCode(code.trim());
     } catch (e) {
-      setGsError(messageOf(e));
+      showError(messageOf(e), { title: 'Couldn’t check your code' });
       return false;
     } finally {
       setInviteValidating(false);
@@ -157,22 +160,21 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
       return true;
     }
     setInviteError(res.error);
+    showError(INVITE_ERROR_COPY[res.error], { title: 'Check your invite code' }); // no focus: they may be typing in the next field already
     return false;
   };
 
-  /** Over to signing in, or from there to applying. Starts clean, without errors from the other screen. */
+  /** Over to signing in, or from there to applying. */
   const openSignIn = () => {
     setSigningIn(true);
-    setNoAccount(false);
     setGsPhase('details');
-    setGsError(null);
+    setOtpWrong(false);
     go('sign-in', { replace: step === 'get-started' });
   };
   const startApplication = () => {
     setSigningIn(false);
-    setNoAccount(false);
     setGsPhase('details');
-    setGsError(null);
+    setOtpWrong(false);
     go('get-started', { replace: step === 'sign-in' });
     // Came via invite link → validate the pre-filled code straight away.
     if (inviteFromLink && !inviteAccepted) validateInvite();
@@ -185,7 +187,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   const [existingFromSplash, setExistingFromSplash] = useState(false);
   // Came from "Already a member? Sign in": skip the "you've got an account" screen after the code.
   const [signingIn, setSigningIn] = useState(false);
-  const [noAccount, setNoAccount] = useState(false);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -196,7 +197,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   const handleIdentityResult = (result: IdentityCheckResult) => {
     // Going Back to step 1 later should show the form, not the code entry.
     setGsPhase('details');
-    if (result === 'no-account') setNoAccount(true);
+    if (result === 'no-account')
+      showError('If you joined another way, try that one. New to Brekup.com? Apply to join.', {
+        title: 'No account here yet',
+        action: { label: 'Apply to join', run: startApplication },
+      });
     else if (result === 'new') go('basic-profile');
     else if (result === 'existing-member' && signingIn) onSignIn();
     else if (result === 'existing-member') {
@@ -236,14 +241,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   const consents = { ageDeclared: draft.ageDeclared, termsAccepted: draft.termsAccepted };
   const continueWith = async (method: 'phone' | 'google' | 'apple') => {
     setGsLoading(method === 'phone' ? 'send-otp' : method);
-    setGsError(null);
-    setNoAccount(false);
     try {
       if (!signingIn && !(await validateInvite())) return;
 
       if (method === 'phone') {
         const { resendAfterSeconds } = await api.sendPhoneOtp(draft.phone);
         setOtp(['', '', '', '', '', '']);
+        setOtpWrong(false);
         setResendIn(resendAfterSeconds);
         setGsPhase('otp');
         return;
@@ -261,7 +265,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
       if (res.result !== 'new') return handleIdentityResult(res.result);
       await ageCheckThenContinue(res.dob);
     } catch (e) {
-      setGsError(messageOf(e));
+      showError(messageOf(e), { title: method === 'phone' ? 'Couldn’t send your code' : 'Couldn’t sign you in' });
     } finally {
       setGsLoading(null);
     }
@@ -272,30 +276,35 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   }, [step]);
 
   const resendOtp = async () => {
-    setGsError(null);
     try {
       const { resendAfterSeconds } = await api.sendPhoneOtp(draft.phone);
       setOtp(['', '', '', '', '', '']);
+      setOtpWrong(false);
       setResendIn(resendAfterSeconds);
     } catch (e) {
-      setGsError(messageOf(e));
+      showError(messageOf(e), { title: 'Couldn’t send a new code' });
     }
   };
 
   const verifyOtp = async () => {
     setGsLoading('verify-otp');
-    setGsError(null);
     let res;
     try {
       res = await api.verifyIdentity('phone', { phone: draft.phone, otp: otp.join(''), signIn: signingIn }, consents);
     } catch (e) {
-      setGsError(messageOf(e));
+      showError(messageOf(e), { title: 'Couldn’t check your code' });
       return;
     } finally {
       setGsLoading(null);
     }
     if (res.ok === false) {
-      setGsError("That code isn't right. Check the SMS and try again.");
+      setOtpWrong(true);
+      showError('Check the SMS and enter the 6 digits again.', { title: 'That code isn’t right' });
+      // Let the wrong digits shake in red first, then make room for the right ones. The boxes stay red until they type.
+      window.setTimeout(() => {
+        setOtp(['', '', '', '', '', '']);
+        focusField('otp-0');
+      }, 700);
       return;
     }
     patch({ identityMethod: 'phone' });
@@ -328,6 +337,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
       timers.current.push(window.setTimeout(() => go('link-public-profile'), 900));
     } else if (result === 'retry') {
       setLivenessPhase('retry');
+      showError('Find good light, remove sunglasses or masks, and keep your face inside the oval.', {
+        title: 'We couldn’t confirm that one',
+        action: { label: 'Try again', run: startLiveness },
+      });
     } else {
       setBlockReason('duplicate-face');
       go('blocked', { resetHistory: true });
@@ -341,7 +354,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
 
   /* ── S8 Submit + decision ───────────────────────────────────── */
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [queue, setQueue] = useState<'priority' | 'standard'>('standard');
   const [queueStats, setQueueStats] = useState<QueueStats | null>(null);
   const [waitlist, setWaitlist] = useState({ position: 0, total: 0 });
@@ -374,11 +386,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
 
   const submit = async () => {
     setSubmitting(true);
-    setSubmitError(null);
     try {
       routeStatus(await api.submitApplication(draft));
     } catch (e) {
-      setSubmitError(messageOf(e));
+      showError(messageOf(e), { title: 'Application not sent' });
       // The code was used by someone else in the meantime: step 1 has to ask again.
       if (e instanceof ApiError && e.body.inviteError) setInviteAccepted(null);
     } finally {
@@ -431,8 +442,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
     setCheckingStatus(true);
     try {
       routeStatus(await api.getApplicationStatus());
-    } catch {
-      /* still under review as far as we know; they can tap again */
+    } catch (e) {
+      showError(messageOf(e), { title: 'Couldn’t check your status' });
     } finally {
       setCheckingStatus(false);
     }
@@ -442,7 +453,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   const [idFront, setIdFront] = useState<File | null>(null);
   const [idBack, setIdBack] = useState<File | null>(null);
   const [idSubmitting, setIdSubmitting] = useState(false);
-  const [idError, setIdError] = useState<string | null>(null);
 
   /* ── S9 Waitlist ────────────────────────────────────────────── */
   const [wlCode, setWlCode] = useState('');
@@ -453,9 +463,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
   const applyWaitlistCode = async () => {
     setWlValidating(true);
     setWlError(null);
-    const res = await api.applyInviteCodeToWaitlist(wlCode).catch(() => ({ ok: false as const, error: 'invalid' as const, status: undefined }));
-    setWlValidating(false);
-    if (res.ok === false) return setWlError(res.error);
+    let res;
+    try {
+      res = await api.applyInviteCodeToWaitlist(wlCode);
+    } catch (e) {
+      return showError(messageOf(e), { title: 'Couldn’t check your code' });
+    } finally {
+      setWlValidating(false);
+    }
+    if (res.ok === false) {
+      setWlError(res.error);
+      return showError(WAITLIST_CODE_COPY[res.error], { title: 'Check your invite code', focus: 'waitlist-invite' });
+    }
     patch({ applicantType: 'invited', inviteCode: res.code, invitedBy: res.invitedBy });
     if (res.status) routeStatus(res.status);
   };
@@ -491,17 +510,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
               otp={otp}
               onOtpChange={(o) => {
                 setOtp(o);
-                setGsError(null);
+                setOtpWrong(false);
               }}
               onVerify={verifyOtp}
               onResend={resendOtp}
               onEditPhone={() => {
                 setGsPhase('details');
-                setGsError(null);
+                setOtpWrong(false);
               }}
               resendInSeconds={resendIn}
               verifying={gsLoading === 'verify-otp'}
-              error={gsError}
+              invalid={otpWrong}
             />
           );
         if (step === 'sign-in')
@@ -510,15 +529,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
               onBack={back}
               onGoogle={() => continueWith('google')}
               phone={draft.phone}
-              onPhoneChange={(v) => {
-                patch({ phone: v });
-                setGsError(null);
-                setNoAccount(false);
-              }}
+              onPhoneChange={(v) => patch({ phone: v })}
               onSendCode={() => continueWith('phone')}
               loading={gsLoading}
-              error={gsError}
-              noAccount={noAccount}
               onApply={startApplication}
             />
           );
@@ -534,7 +547,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
               setInviteAccepted(null);
             }}
             onInviteCodeBlur={() => {
-              if (draft.inviteCode.trim() && !inviteAccepted && !inviteValidating) validateInvite();
+              if (draft.inviteCode.trim() && !inviteAccepted && !inviteValidating && !inviteError) validateInvite();
             }}
             inviteValidating={inviteValidating}
             inviteError={inviteError}
@@ -544,14 +557,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
             onOpenTerms={() => onOpenLink('terms')}
             onOpenPrivacy={() => onOpenLink('privacy')}
             phone={draft.phone}
-            onPhoneChange={(v) => {
-              patch({ phone: v });
-              setGsError(null);
-            }}
+            onPhoneChange={(v) => patch({ phone: v })}
             onSendCode={() => continueWith('phone')}
             onProvider={(m) => continueWith(m)}
             loading={gsLoading}
-            error={gsError}
           />
         );
 
@@ -615,7 +624,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
             {...progress}
             draft={draft}
             submitting={submitting}
-            error={submitError}
             onEdit={(s) => go(s)}
             onSubmit={submit}
             onBack={back}
@@ -636,14 +644,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
             onPickFront={setIdFront}
             onPickBack={setIdBack}
             submitting={idSubmitting}
-            error={idError}
             onSubmit={async () => {
               setIdSubmitting(true);
-              setIdError(null);
               try {
                 routeStatus(await api.submitIdDocument(idFront, idBack));
               } catch (e) {
-                setIdError(messageOf(e));
+                showError(messageOf(e), { title: 'ID not sent' });
               } finally {
                 setIdSubmitting(false);
               }
@@ -668,7 +674,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
             onToggleNotify={(k) => {
               const next = { ...notify, [k]: !notify[k] };
               setNotify(next);
-              api.saveNotifyPreferences(next).catch(() => setNotify(notify));
+              api.saveNotifyPreferences(next).catch((e) => {
+                setNotify(notify);
+                showError(messageOf(e), { title: 'Not saved' });
+              });
             }}
           />
         );
@@ -704,6 +713,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
               try {
                 await api.completeOnboarding();
                 await onComplete(next);
+              } catch (e) {
+                showError(messageOf(e), { title: 'Couldn’t open the door' });
               } finally {
                 setFinishing(false);
               }
@@ -740,6 +751,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ resume, onComple
               try {
                 await api.completeOnboarding();
                 await onComplete('home');
+              } catch (e) {
+                showError(messageOf(e), { title: 'Couldn’t open the door' });
               } finally {
                 setFinishing(false);
               }

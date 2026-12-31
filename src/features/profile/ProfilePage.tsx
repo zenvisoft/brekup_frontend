@@ -38,8 +38,9 @@ import {
 } from 'lucide-react';
 import type { MemberProfile } from '../../types';
 import type { AppPage } from '../shell/TopNav';
-import { Accent, Button, Eyebrow } from '../onboarding/components/lux';
+import { Accent, Button, Eyebrow, TextLink } from '../onboarding/components/lux';
 import { LANGUAGE_OPTIONS } from '../../constants/onboardingOptions';
+import { showError } from '../../components/common/ErrorToast';
 import { http, messageOf } from '../../services/api';
 import { useSession } from '../../services/session';
 import { VAULT_CAPACITY } from '../vault/vaultStore';
@@ -110,10 +111,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
   const [addingLang, setAddingLang] = useState(false);
   const { me } = useSession();
   const [stats, setStats] = useState<Stats | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    http.get<Stats>('/me/stats').then(setStats).catch((e) => setError(messageOf(e)));
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    http.get<Stats>('/me/stats').then(setStats).catch((e) => {
+      setFailed(true);
+      showError(messageOf(e), { title: 'Couldn’t load your profile', action: { label: 'Try again', run: load } });
+    });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, []);
   const vaultCount = stats?.vault ?? 0;
   const linked = stats?.linkedProfiles ?? {};
   const linkedCount = Object.keys(linked).length;
@@ -160,7 +167,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ displayName, profile, 
 
   const enter = (i: number) => ({ animation: `luxProfIn 800ms cubic-bezier(0.22,1,0.36,1) ${i * 80}ms both` });
   const firstName = displayName?.trim().split(/\s+/)[0];
-  if (!stats) return <p className="py-24 text-center font-lux-label text-[12px] text-lux-taupe">{error ?? 'Fetching your pass…'}</p>;
+  if (!stats)
+    return (
+      <p className="py-24 text-center font-lux-label text-[12px] text-lux-taupe">
+        {failed ? <TextLink onClick={load}>Load my profile</TextLink> : 'Fetching your pass…'}
+      </p>
+    );
 
   return (
     <div className="flex flex-col gap-6">

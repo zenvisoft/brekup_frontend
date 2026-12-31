@@ -4,10 +4,12 @@
  * There is no date-of-birth question; see docs/onboarding-flow.md for how age is handled.
  * The code we text is entered on OtpScreen.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import type { InviteCodeError } from '../types';
-import { Accent, Banner, BottomActions, Button, Checkbox, Field, ScreenTitle, StepHeader, Tag, TextInput, TextLink } from '../components/lux';
+import { Accent, BottomActions, Button, Checkbox, Field, ScreenTitle, StepHeader, Tag, TextInput, TextLink } from '../components/lux';
+import { focusField, showError } from '../../../components/common/ErrorToast';
+import { PHONE_HELP } from './SignInScreen';
 import { GoogleMark } from '../components/GoogleMark';
 
 export type GetStartedPhase = 'details' | 'otp';
@@ -43,10 +45,9 @@ export interface GetStartedScreenProps {
   onProvider: (method: 'google' | 'apple') => void;
 
   loading: GetStartedLoading;
-  error: string | null;
 }
 
-const INVITE_ERROR_COPY: Record<InviteCodeError, string> = {
+export const INVITE_ERROR_COPY: Record<InviteCodeError, string> = {
   invalid: "That code doesn't exist. Check it, or clear the field to apply without one.",
   used: 'That code has already been used. Clear the field to apply without one.',
   expired: 'That code has expired. Clear the field to apply without one.',
@@ -63,12 +64,11 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
   const busy = !!p.loading;
 
   // No date of birth anywhere in this step. Age = the 18+ declaration (plus the birthday Google shares, if any).
-  // The buttons always work: if something is missing, they say what, next to the thing itself.
+  // The buttons always work: if something is missing, a toast says what, and the field turns red. The 18+ box keeps its message next to it.
   const [asked, setAsked] = useState<'none' | 'provider' | 'phone'>('none');
   const [tries, setTries] = useState(0); // replays the shake
   const consentMissing = asked !== 'none' && !p.consent;
   const phoneMissing = asked === 'phone' && phoneDigits.length < 10;
-  const formRef = useRef<HTMLFormElement>(null);
 
   const attempt = (how: 'provider' | 'phone', go: () => void) => {
     if (busy) return;
@@ -77,14 +77,12 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
     if (p.inviteValidating || p.inviteError || !p.consent || (how === 'phone' && phoneDigits.length < 10)) return;
     go();
   };
-  // Bring the first problem into view and put the cursor there.
+  // Say what the first problem is, then put the cursor there.
   useEffect(() => {
     if (!tries) return;
-    const id = p.inviteError ? 'invite-code' : consentMissing ? 'consent' : phoneMissing ? 'phone' : null;
-    const el = id && formRef.current?.querySelector<HTMLElement>(`#${id}`);
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    (el.closest('label') ?? el).scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (p.inviteError) showError(INVITE_ERROR_COPY[p.inviteError], { title: 'Check your invite code', focus: 'invite-code' });
+    else if (consentMissing) focusField('consent'); // no toast here: the message sits right under the box
+    else if (phoneMissing) showError(PHONE_HELP, { title: 'Check your phone number', focus: 'phone' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tries]);
 
@@ -94,14 +92,13 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
       <ScreenTitle
         title={
           <>
-            Let's get you <Accent>in</Accent>.
+            Make friends, not <Accent>exes</Accent>.
           </>
         }
-        subtitle="Live video chats with verified strangers, 3 minutes at a time. Strictly platonic."
+        subtitle="Three-minute video chats. Flirting not included."
       />
 
       <form
-        ref={formRef}
         noValidate
         className="flex flex-col gap-7"
         onSubmit={(e) => {
@@ -113,8 +110,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
         <Field
           label="Invite code · optional"
           htmlFor="invite-code"
-          error={p.inviteError ? INVITE_ERROR_COPY[p.inviteError] : undefined}
-          hint={p.inviteValidating ? 'Checking code…' : p.inviteAccepted ? undefined : 'Got one from a friend? You’ll be reviewed first.'}
+          hint={p.inviteValidating ? 'Checking code…' : p.inviteAccepted ? undefined : 'Friends in high places? Skip ahead in the queue.'}
         >
           <div className="relative">
             <TextInput
@@ -149,7 +145,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
             onChange={p.onConsentChange}
             error={consentMissing ? 'Tick this box to continue. Brekup.com is only for people aged 18 or over.' : undefined}
           >
-            <span className="block text-[15px] font-medium">I am 18 or older</span>
+            <span className="block text-[15px] font-medium">I’m 18 or older</span>
             <span className="text-lux-taupe">
               and I agree to the{' '}
               <button type="button" onClick={(e) => { e.preventDefault(); p.onOpenTerms(); }} className="text-lux-champagne underline decoration-lux-line underline-offset-4 hover:decoration-lux-champagne">
@@ -175,10 +171,10 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
         </div>
 
         <div className="flex items-center gap-4 font-lux-label text-[12px] text-lux-taupe" aria-hidden="true">
-          <span className="h-px flex-1 bg-lux-line" /> or use your phone <span className="h-px flex-1 bg-lux-line" />
+          <span className="h-px flex-1 bg-lux-line" /> or <span className="h-px flex-1 bg-lux-line" />
         </div>
 
-        <Field label="Phone number" htmlFor="phone" error={phoneMissing ? 'Enter your full number with the country code, like +91 98765 43210.' : undefined}>
+        <Field label="Phone number" htmlFor="phone">
           <TextInput
             id="phone"
             type="tel"
@@ -190,17 +186,11 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = (p) => {
             onChange={(e) => p.onPhoneChange(e.target.value)}
           />
         </Field>
-
-        {p.error && (
-          <Banner tone="error" icon={<AlertCircle size={18} strokeWidth={1.5} />}>
-            {p.error}
-          </Banner>
-        )}
       </form>
 
       <BottomActions>
         <Button onClick={() => attempt('phone', p.onSendCode)} loading={p.loading === 'send-otp'} disabled={busy}>
-          Send my code
+          Text me a code
         </Button>
         <p className="text-center text-sm text-lux-taupe">
           Already a member? <TextLink onClick={p.onSignIn}>Sign in</TextLink>

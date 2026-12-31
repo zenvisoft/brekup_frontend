@@ -9,8 +9,8 @@
   font-family: 'Playfair Display', Georgia, serif;
   font-weight: 400;
   font-size: clamp(2.3rem, 1.55rem + 3.1vw, 3.6rem);
-  line-height: 0.96;
-  letter-spacing: -0.038em;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   text-wrap: balance;
 }
@@ -19,8 +19,8 @@
   font-family: 'Playfair Display', Georgia, serif;
   font-weight: 400;
   font-size: clamp(2.1rem, 1.7rem + 1.5vw, 2.6rem);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  line-height: 1.14;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   text-wrap: balance;
 }
@@ -81,6 +81,12 @@
 .lux-pulse:not(:disabled) { animation: luxPulse 2.6s ease-in-out infinite }
 @keyframes luxPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lux-garnet-light) 45%, transparent) } 50% { box-shadow: 0 0 34px 3px color-mix(in srgb, var(--lux-garnet) 85%, transparent) } }
 
+/* Stepper: the gold line reaches this step, whose diamond breathes slowly */
+.lux-track { animation: luxTrack 900ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both }
+@keyframes luxTrack { from { transform: scaleX(var(--lux-track-from, 0)) } to { transform: none } }
+.lux-step-core { animation: luxStepCore 3.2s ease-in-out infinite }
+@keyframes luxStepCore { 0%, 100% { opacity: 1; transform: rotate(45deg) } 50% { opacity: 0.6; transform: rotate(45deg) scale(0.82) } }
+
 /* Endless line of text; its content is there twice */
 .lux-marquee { display: flex; width: max-content; animation: luxMarquee var(--lux-loop, 60s) linear infinite }
 .lux-marquee:hover { animation-play-state: paused }
@@ -93,6 +99,6 @@
 @keyframes luxFlash { 0% { opacity: 0.75 } 100% { opacity: 0 } }
 
 @media (prefers-reduced-motion: reduce) {
-  .lux-page, .lux-fade, .lux-step > *, .lux-stagger > *, .lux-rise, .lux-pop, .lux-spin-in, .lux-shake, .lux-swap, .lux-pulse, .lux-marquee { animation: none !important }
+  .lux-page, .lux-fade, .lux-step > *, .lux-stagger > *, .lux-rise, .lux-pop, .lux-spin-in, .lux-shake, .lux-swap, .lux-pulse, .lux-marquee, .lux-track, .lux-step-core { animation: none !important }
   .lux-btn, .lux-sheen::before { transition: none !important }
 }
