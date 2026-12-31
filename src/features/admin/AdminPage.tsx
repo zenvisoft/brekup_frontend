@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../../components/common/Avatar';
 import { showError } from '../../components/common/ErrorToast';
 import { http, messageOf } from '../../services/api';
+import { BACKEND } from '../../services/backend';
 import type { DebatePrompt } from '../../types';
 
 interface Overview { approved: number; pending: number; waitlisted: number; suspended: number; openReports: number; online: number; calls: number }
@@ -96,7 +97,7 @@ export const AdminPage: React.FC<{ showToast: (msg: string) => void }> = ({ show
   // The image needs the admin key, so it can't be a plain link.
   const viewId = async (id: string, side: 'front' | 'back') => {
     const tabRef = window.open('', '_blank');
-    const res = await fetch(`/api/admin/applications/${id}/id-document/${side}`, { headers });
+    const res = await fetch(`${BACKEND}/api/admin/applications/${id}/id-document/${side}`, { headers });
     if (!res.ok || !tabRef) {
       tabRef?.close();
       return showError('No image for that side.', { title: 'Nothing to show' });

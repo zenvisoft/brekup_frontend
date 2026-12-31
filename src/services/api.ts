@@ -1,4 +1,6 @@
-/** Calls the backend. Sign-in travels in an httpOnly cookie, so there is no token to handle here. */
+/** Calls the backend directly. The session and device id go along with every request; see backend.ts. */
+import { BACKEND, device, session } from './backend';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -31,20 +33,29 @@ const patiently = async <T>(send: () => Promise<T>): Promise<T> => {
 
 const request = async <T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> => {
   const form = body instanceof FormData;
+  const [token, deviceId] = [session.get(), device.get()];
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${BACKEND}/api${path}`, {
       method,
-      headers: { ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      headers: {
+        ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(deviceId ? { 'X-Device': deviceId } : {}),
+        ...headers,
+      },
       body: form ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError(0, 'offline', 'Can’t reach Brekup.com. Check your connection and try again.');
   }
+  const [newSession, newDevice] = [res.headers.get('X-Session'), res.headers.get('X-Device')];
+  if (newSession) session.set(newSession);
+  if (newDevice) device.set(newDevice);
   const data = await res.json().catch(() => null);
   if (!res.ok || data === null) {
-    // No JSON means the web server or ngrok answered, not the backend. Say which in the browser console.
-    if (data === null) console.warn(`No answer from the backend: ${method} ${path} gave ${res.status} ${res.headers.get('ngrok-error-code') ?? ''}`);
+    // No JSON means the host in front answered, not the backend itself. Say which in the browser console.
+    if (data === null) console.warn(`No answer from the backend: ${method} ${path} gave ${res.status}`);
     throw new ApiError(res.status, data?.error ?? 'backend-down', data?.message ?? 'Brekup.com isn’t answering right now. Wait a moment and try again.', data ?? {});
   }
   return data as T;
