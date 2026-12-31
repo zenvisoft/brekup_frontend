@@ -1,13 +1,14 @@
 /**
- * Playground: the centre panel of a live call (between the two videos), in two tabs.
- *  - Together (default): small things to do together so the conversation never stalls:
+ * Playground: the memes and games panel of a live call, opened from the controls.
+ *  - Memes (default): ready ones to drop on both screens, and a maker for your own (memes/).
+ *  - Together: small things to do together so the conversation never stalls:
  *    a swipeable debate deck and a "this or that" quick pick, one game at a time.
- *  - Memes: ready ones to drop on both screens, and a maker for your own (memes/).
  *
  * Luxury theme: spaced-capital tabs with a sliding champagne hairline, hairline cards,
  * Playfair italic for the words that matter. Still light-hearted in its copy, just quieter in its looks.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import type { CallSession } from '../../services/realtime';
 import { IcebreakerDeck } from './IcebreakerDeck';
 import type { Debate } from './BreakupCertificate';
@@ -38,14 +39,17 @@ export interface PlaygroundProps {
   memes: Pick<MemePanelProps, 'shown' | 'onDrop' | 'onReact'>;
   /** Both of you voted on a debate (feeds the Breakup Certificate). */
   onDebate?: (debate: Debate) => void;
-  /** Phones: always open under the two videos, so one row of tabs and games that fill the room there is. */
+  /** Small panels: one row of tabs, and games that fill the room there is. */
   compact?: boolean;
+  /** Shows a certain tab; a new `n` asks again. */
+  goTo?: { tab: PlaygroundTab; n: number } | null;
+  onClose: () => void;
 }
 
 type Tab = 'together' | 'memes';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'together', label: 'Together' },
   { id: 'memes', label: 'Memes' },
+  { id: 'together', label: 'Together' },
 ];
 
 type Game = 'icebreaker' | 'thisorthat';
@@ -54,11 +58,12 @@ const GAMES: { id: Game; label: string }[] = [
   { id: 'thisorthat', label: 'This or that' },
 ];
 
-/** Phones: everything in one row. */
-const FLAT: { id: Game | 'memes'; label: string }[] = [
-  { id: 'icebreaker', label: 'Debate' },
-  { id: 'thisorthat', label: 'This or that' },
+export type PlaygroundTab = Game | 'memes';
+/** Small panels: everything in one row. */
+const FLAT: { id: PlaygroundTab; label: string }[] = [
   { id: 'memes', label: 'Memes' },
+  { id: 'icebreaker', label: 'Debate' },
+  { id: 'thisorthat', label: 'Quick pick' },
 ];
 
 /** Champagne diamonds that scatter from the middle of the parent: the "you matched" flourish. */
@@ -89,9 +94,16 @@ const Sparkle: React.FC = () => {
   );
 };
 
-export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, memes, onDebate, compact = false }) => {
-  const [tab, setTab] = useState<Tab>('together');
+export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, memes, onDebate, compact = false, goTo, onClose }) => {
+  const [tab, setTab] = useState<Tab>('memes');
   const [game, setGame] = useState<Game>('icebreaker');
+  const show = (id: PlaygroundTab) => {
+    setTab(id === 'memes' ? 'memes' : 'together');
+    if (id !== 'memes') setGame(id);
+  };
+  useEffect(() => {
+    if (goTo) show(goTo.tab);
+  }, [goTo]);
   const [pairIdx, setPairIdx] = useState(0);
   const [mine, setMine] = useState<number | null>(null);
   const [theirs, setTheirs] = useState<number | null>(null);
@@ -104,21 +116,21 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
     session.send('call:pick', { round: pairIdx, choice: i });
   };
 
-  const goTo = (round: number) => {
+  const toRound = (round: number) => {
     setPairIdx(round);
     setMine(null);
     setTheirs(null);
   };
   const nextPair = () => {
     session.send('call:advance', { game: 'pair', to: pairIdx + 1 });
-    goTo(pairIdx + 1);
+    toRound(pairIdx + 1);
   };
 
   // Their pick arrives once you have both picked; their "Next round" moves you along too.
   useEffect(() => {
     const off = [
       session.on('call:pick', ({ round, theirs: t }) => round === pairIdx && setTheirs(t)),
-      session.on('call:advance', ({ game: g, to }) => g === 'pair' && to > pairIdx && goTo(to)),
+      session.on('call:advance', ({ game: g, to }) => g === 'pair' && to > pairIdx && toRound(to)),
     ];
     return () => off.forEach((f) => f());
   }, [session, pairIdx]);
@@ -133,15 +145,13 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
         @media (prefers-reduced-motion: reduce) { .brk-fun, .brk-fun * { animation: none !important } }
       `}</style>
 
-      <div className="brk-fun shrink-0" style={{ animation: `brkPlayIn 600ms ${EASE} both` }}>
+      <div className="flex shrink-0 items-center gap-1">
+        <div className="min-w-0 flex-1">
         {compact ? (
-          <HairlineTabs<Game | 'memes'>
+          <HairlineTabs<PlaygroundTab>
             items={FLAT}
             value={tab === 'memes' ? 'memes' : game}
-            onChange={(id) => {
-              setTab(id === 'memes' ? 'memes' : 'together');
-              if (id !== 'memes') setGame(id);
-            }}
+            onChange={show}
             label="Playground"
             idPrefix="brk-game"
             size="md"
@@ -149,6 +159,16 @@ export const Playground: React.FC<PlaygroundProps> = ({ partnerName, session, me
         ) : (
           <HairlineTabs<Tab> items={TABS} value={tab} onChange={setTab} label="Playground" idPrefix="brk-tab" />
         )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close memes and games"
+          title="Close"
+          className="-mr-1 grid h-11 w-11 shrink-0 place-items-center text-lux-taupe transition-colors duration-300 hover:text-lux-champagne focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-4 focus-visible:outline-lux-champagne"
+        >
+          <X size={19} strokeWidth={1.5} />
+        </button>
       </div>
 
       {/* Both panels stay mounted so a half-played round survives a tab switch. */}

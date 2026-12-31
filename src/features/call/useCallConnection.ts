@@ -58,8 +58,6 @@ export const useCallConnection = (session: CallSession, muted: boolean, cameraOn
   const [problem, setProblem] = useState<string | null>(null);
   /** They switched their camera off. */
   const [theirCameraOff, setTheirCameraOff] = useState(false);
-  /** The safety check on their device is blurring your video. */
-  const [hiddenForThem, setHiddenForThem] = useState(false);
   const cameraRef = useRef(cameraOn);
   cameraRef.current = cameraOn;
   const mutedRef = useRef(muted);
@@ -138,7 +136,6 @@ export const useCallConnection = (session: CallSession, muted: boolean, cameraOn
     const off = [
       session.on('call:camera', ({ on }) => setTheirCameraOff(!on)),
       session.on('call:reveal', () => setTheyRevealed(true)),
-      session.on('call:safety', ({ hidden }) => setHiddenForThem(hidden)),
       session.on('call:signal', ({ data }) => inOrder(() => onSignal(data))),
       session.on('call:started', ({ agora }: { agora: AgoraPass | null }) => {
         setStartedAt(Date.now());
@@ -283,5 +280,5 @@ export const useCallConnection = (session: CallSession, muted: boolean, cameraOn
     applyFilter.current(id);
   };
 
-  return { selfView, filter, filterStatus, setFilter, remote, revealed, reveal, theyRevealed, cameraProblem, retryCamera, startedAt, problem, theirCameraOff, hiddenForThem };
+  return { selfView, filter, filterStatus, setFilter, remote, revealed, reveal, theyRevealed, cameraProblem, retryCamera, startedAt, problem, theirCameraOff };
 };

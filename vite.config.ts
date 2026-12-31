@@ -17,9 +17,9 @@ const keepConnections = (): Plugin => {
 export default defineConfig(async ({ mode }) => ({
   plugins: [react(), keepConnections(), ...(mode === 'lan' ? [(await import('@vitejs/plugin-basic-ssl')).default()] : [])],
   cacheDir: mode === 'lan' ? 'node_modules/.vite-lan' : undefined,
-  // The nudity check runs in a module worker. Naming its packages here saves a page reload in development.
+  // The face filters run in a module worker. Naming its packages here saves a page reload in development.
   worker: { format: 'es' as const },
-  optimizeDeps: { include: ['@tensorflow/tfjs-core', '@tensorflow/tfjs-converter', '@tensorflow/tfjs-backend-wasm', 'nsfwjs/models/mobilenet_v2_mid'] },
+  optimizeDeps: { include: ['@tensorflow/tfjs-core', '@tensorflow/tfjs-converter', '@tensorflow/tfjs-backend-wasm'] },
   server: {
     ...(mode === 'lan' ? { host: true, port: 5174, strictPort: true } : {}),
   },

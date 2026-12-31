@@ -1,7 +1,7 @@
 /**
  * DEV-ONLY: a pretend call, so the call screens can be checked without a second member. Your camera is
  * real; the partner is
- * your own camera again (to try the nudity blur) and simply answers. Nothing reaches the backend and no match is used up.
+ * your own camera again and simply answers. Nothing reaches the backend and no match is used up.
  */
 import type { CallSession, MatchFound } from '../../services/realtime';
 import type { DebatePrompt } from '../../types';
@@ -43,7 +43,6 @@ export const createPreviewSession = (debates: DebatePrompt[]): CallSession => {
         window.setTimeout(() => end('time-up'), 180_600);
       }
       if (event === 'call:end' && !data.skip) end('left');
-      if (event === 'call:safety') emit('call:safety', { hidden: data.hidden }); // you are also the one being hidden
       if (event === 'call:share') {
         const post = data.post ?? { id: `own-${Date.now()}`, source: 'meme', handle: 'You', time: '', text: '', meme: { cat: 'own', ...data.made } };
         emit('call:shared', { ref: data.ref, post }, 80);

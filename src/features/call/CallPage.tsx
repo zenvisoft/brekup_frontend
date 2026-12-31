@@ -26,7 +26,6 @@ import { MatchBurst, SearchRings } from './SearchFx';
 import { createPreviewSession } from './previewSession';
 import { FluidGlow } from './FluidGlow';
 import { LiveCall } from './LiveCall';
-import { safetyChecker } from './safety/checker';
 
 const SHUFFLE_MS = 2400;
 const CHECK_MS = 5000; // how often to make sure we are still in the queue
@@ -144,9 +143,6 @@ export const CallPage: React.FC<CallPageProps> = ({ vibe, onLeave }) => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
-
-  // Load the nudity check while they wait, so it is ready when the call opens.
-  useEffect(() => void safetyChecker(), []);
 
   // Matches left, stats and Rolodex changed while we were here.
   useEffect(() => () => void refresh().catch(() => {}), [refresh]);
